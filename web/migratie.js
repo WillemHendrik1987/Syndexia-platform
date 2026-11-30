@@ -82,11 +82,12 @@ UIT.bind.overdracht = () => {
 
 // ---- een hele map inlezen ------------------------------------------------------------------
 const MIG_GEHEIM = /wachtwoord|paswoord|password|passwd|login|account\.txt$/i, MIG_ROMMEL = /(^|\/)(~\$|\.|desktop\.ini$|thumbs\.db$)/i;
-const MIG_LEESBAAR = /\.(pdf|docx|xlsx|xlsm|csv|txt|jpe?g|png|webp)$/i, MIG_LEES_MAX = 4.4 * 1024 * 1024, MIG_LEES_AANTAL = 40;
+const MIG_LEESBAAR = /\.(pdf|docx|xlsx|xlsm|csv|txt|jpe?g|png|webp)$/i, MIG_LEES_MAX = 4.4 * 1024 * 1024, MIG_LEES_AANTAL = 80;   // zoveel uittreksels kan de bundelstap op de server aan
 // Hoe waarschijnlijk is het dat een document iets zegt over kavels, eigenaars, contracten of attesten?
 const MIG_WOORDEN = [[/basisakte|statuten|splitsingsakte/i, 10], [/eigenaar|bewoner|contactlijst|adreslijst|ledenlijst/i, 9], [/quotiteit|verdeelsleutel|aandelen|duizendsten/i, 9], [/overdracht|overname/i, 8],
   [/reglement/i, 7], [/balans|afrekening|afsluiting/i, 7], [/asbest|epc|keuring|attest|postinterventie|\bpid\b/i, 6], [/verslag|notulen|algemene vergadering|(^|[^a-z])av([^a-z]|$)/i, 5], [/contract|overeenkomst|onderhoud/i, 5], [/polis|verzekering/i, 5], [/saldo|uittreksel/i, 3]];
-const migScore = (pad) => MIG_WOORDEN.reduce((t, [re, p]) => t + (re.test(pad) ? p : 0), 0);
+// Een ontwerp, concept of kladversie zakt: de definitieve versie van hetzelfde stuk moet eerst gelezen worden.
+const migScore = (pad) => Math.max(0, MIG_WOORDEN.reduce((t, [re, p]) => t + (re.test(pad) ? p : 0), 0) - (/ontwerp|concept|draft|klad/i.test(pad) ? 4 : 0));
 const migGrootte = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} kB`);
 // Een map die je in het venster sleept: de browser geeft "entries" die we zelf moeten aflopen.
 async function migUitSleep(entries) {
