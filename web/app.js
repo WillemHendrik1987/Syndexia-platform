@@ -192,7 +192,7 @@ async function laadBoekjaar() {
   if (!S.bj) return Object.assign(S.d, { kosten: [], afrKavel: [], afrSleutel: [], perEigenaar: [], balans: [], provisies: [], levOpen: [] });
   const bj = S.bj.id;
   const [kosten, afrKavel, afrSleutel, perEigenaar, balans, provisies, levOpen] = await Promise.all([
-    q(sb.from('kost').select('id, datum, bedrag, btw_bedrag, rekening_id, verdeelsleutel_id, kavel_id, leverancier, omschrijving, dagboek, documentnummer, afrondingsverschil').eq('boekjaar_id', bj).order('datum', { ascending: false })),
+    q(sb.from('kost').select('id, datum, bedrag, btw_bedrag, rekening_id, verdeelsleutel_id, kavel_id, leverancier, omschrijving, dagboek, documentnummer, afrondingsverschil, document_id').eq('boekjaar_id', bj).order('datum', { ascending: false })),
     q(sb.from('v_afrekening_kavel').select('kavel_id, kavelnummer, verdeelsleutel_id, sleutel_code, bedrag').eq('boekjaar_id', bj)),
     q(sb.from('v_afrekening_sleutel').select('sleutel_code, sleutel_naam, bedrag, btw_bedrag, afrondingsverschil, aantal_lijnen').eq('boekjaar_id', bj).order('sleutel_code')),
     q(sb.rpc('afrekening_per_eigenaar', { p_boekjaar: bj })),
@@ -251,18 +251,22 @@ const lijnHtml = () => `<div class="rij lijn" style="margin-top:8px">
 
 function tabKosten() {
   const d = S.d, rek = Object.fromEntries(d.rekeningen.map((r) => [r.id, r])), sl = Object.fromEntries(d.sleutels.map((s) => [s.id, s])), kv = Object.fromEntries(d.kavels.map((k) => [k.id, k]));
-  const rijen = d.kosten.map((k) => `<tr>${cel(dat(k.datum))}${cel([k.dagboek, k.documentnummer].filter(Boolean).join(' '))}${cel(`${rek[k.rekening_id]?.nummer ?? ''} ${rek[k.rekening_id]?.naam ?? ''}`)}${cel(k.leverancier)}${cel(k.omschrijving)}${cel(k.verdeelsleutel_id ? sl[k.verdeelsleutel_id]?.code : `kavel ${kv[k.kavel_id]?.kavelnummer ?? ''}`)}${celN(k.bedrag)}${celN(k.btw_bedrag)}</tr>`);
-  const voet = `<tr class="tot"><td colspan="6">${d.kosten.length} lijnen</td>${celN(som(d.kosten, (k) => k.bedrag))}${celN(som(d.kosten, (k) => k.btw_bedrag))}</tr>`;
+  // Een rij met een factuur is aanklikbaar: de factuur opent in een nieuw tabblad. Zonder factuur staat er een knop om ze toe te voegen.
+  const stuk = (k) => (k.document_id ? `<td><button type="button" class="stil" data-kf="${k.id}">Bekijken</button></td>` : `<td><button type="button" class="stil kplus" data-kplus="${k.id}">Toevoegen</button></td>`);
+  const rijen = d.kosten.map((k) => `<tr${k.document_id ? ` class="klikrij" data-kf="${k.id}" title="Factuur bekijken"` : ''}>${cel(dat(k.datum))}${cel([k.dagboek, k.documentnummer].filter(Boolean).join(' '))}${cel(`${rek[k.rekening_id]?.nummer ?? ''} ${rek[k.rekening_id]?.naam ?? ''}`)}${cel(k.leverancier)}${cel(k.omschrijving)}${cel(k.verdeelsleutel_id ? sl[k.verdeelsleutel_id]?.code : `kavel ${kv[k.kavel_id]?.kavelnummer ?? ''}`)}${celN(k.bedrag)}${celN(k.btw_bedrag)}${stuk(k)}</tr>`);
+  const voet = `<tr class="tot"><td colspan="6">${d.kosten.length} lijnen</td>${celN(som(d.kosten, (k) => k.bedrag))}${celN(som(d.kosten, (k) => k.btw_bedrag))}<td></td></tr>`;
   const formulier = !S.bj ? '' : S.bj.afgesloten ? '<p class="leeg">Dit boekjaar is afgesloten; er kan niet meer in geboekt worden.</p>' : `<details class="kaart"><summary><b>Aankoopfactuur boeken</b></summary>
     <p class="klein">Boekt de factuur op de leverancier (440000) en verdeelt elke lijn meteen over de kavels. Een geboekte factuur kan niet meer gewijzigd of gewist worden. Rappels en aanmaningen horen hier niet.</p>
     <form id="ff"><div class="rij">
       <div style="flex:2 1 200px"><label>Leverancier</label><select name="lev"><option value="">— nieuwe leverancier —</option>${d.leveranciers.map((l) => `<option value="${l.id}">${esc(l.naam)}</option>`).join('')}</select></div>
       <div style="flex:2 1 200px"><label>Naam nieuwe leverancier</label><input name="levnaam"></div>
       <div><label>Factuurdatum</label><input name="datum" type="date" required value="${vandaag()}" min="${S.bj.start_datum}" max="${S.bj.eind_datum}"></div>
-      <div><label>Factuurnummer</label><input name="ref"></div></div>
+      <div><label>Factuurnummer</label><input name="ref"></div>
+      <div><label>De factuur zelf (pdf of foto)</label><input name="stuk" type="file" accept=".pdf,image/*"></div></div>
       <div id="lijnen">${lijnHtml()}</div>
       <p><button type="button" class="stil" id="pluslijn">+ lijn toevoegen</button> <button>Factuur boeken</button></p></form></details>`;
-  return `${formulier}<div class="kaart"><h3 style="margin-top:0">Kosten ${esc(S.bj?.omschrijving ?? '')}</h3>${tabel(['Datum', 'Stuk', 'Rekening', 'Leverancier', 'Omschrijving', 'Verdeling', '#Bedrag', '#Btw'], rijen, voet)}</div>`;
+  return `${formulier}<div class="kaart"><h3 style="margin-top:0">Kosten ${esc(S.bj?.omschrijving ?? '')}</h3>${tabel(['Datum', 'Stuk', 'Rekening', 'Leverancier', 'Omschrijving', 'Verdeling', '#Bedrag', '#Btw', 'Factuur'], rijen, voet)}<input type="file" id="kfbestand" accept=".pdf,image/*" hidden>
+    <p class="klein">Klik op een kost om de factuur te bekijken. Eigenaars zien deze kosten en facturen ook in hun portaal; een kost op één kavel alleen de eigenaar van die kavel.</p></div>`;
 }
 
 // De standaardrekeningen (leveranciers, mede-eigenaars, bank…) en dagboeken moeten bestaan voor je kan boeken.
@@ -270,7 +274,44 @@ function tabKosten() {
 async function zorgBasis() { if (!S.basis[S.vme.id]) { await q(sb.rpc('zet_basisrekeningen', { p_vme: S.vme.id })); S.basis[S.vme.id] = true; } }
 async function naBoeking(tekst) { S.bericht = { soort: 'ok', tekst }; const id = S.vme.id, bj = S.bj.id; await laadVme(id); S.bj = S.d.jaren.find((j) => j.id === bj) ?? S.bj; await laadBoekjaar(); schermVme(); }
 
+// ---- de factuur bij een kost ------------------------------------------------------------------
+// Laadt het bestand op in de documenten van het gebouw (map Boekhouding) en koppelt het aan de kost of de boeking.
+// De databank zet het op alle lijnen van dezelfde factuur. Geeft de id van het document terug.
+async function factuurOpladen(bestand, doel) {
+  if (bestand.size > 25 * 1024 * 1024) throw new Error('De factuur is groter dan 25 MB.');
+  const v = S.vme, ext = (bestand.name.match(/\.([A-Za-z0-9]{1,8})$/) ?? [])[1], pad = `${S.kantoor.id}/${v.id}/${crypto.randomUUID()}${ext ? '.' + ext.toLowerCase() : ''}`;
+  const { error } = await sb.storage.from('documenten').upload(pad, bestand, { contentType: bestand.type || 'application/octet-stream', upsert: false });
+  if (error) throw new Error(error.message);
+  try {
+    const doc = await q(sb.from('document').insert({ kantoor_id: S.kantoor.id, vme_id: v.id, map: '3. BOEKHOUDING', naam: bestand.name, pad, grootte: bestand.size, soort: bestand.type || null }).select('id').single());
+    await q(sb.rpc('koppel_factuur', { p_document: doc.id, ...doel }));
+    return doc.id;
+  } catch (e) { await sb.storage.from('documenten').remove([pad]); await sb.from('document').delete().eq('pad', pad); throw e; }   // niets half achterlaten
+}
+// Na een boeking: de factuur erbij zetten als er een bestand is. Mislukt dat, dan blijft de boeking staan en zegt de melding het.
+async function factuurErbij(bestand, doel) {
+  if (!bestand) return '';
+  try { await factuurOpladen(bestand, doel); return ' De factuur zit erbij.'; }
+  catch (e) { return ` De factuur zelf kon niet bewaard worden (${e.message}): voeg ze toe in de lijst hieronder.`; }
+}
+async function factuurOpenen(documentId) {
+  const venster = window.open('', '_blank');   // meteen openen, anders houdt de browser het venster tegen
+  try {
+    const doc = await q(sb.from('document').select('pad').eq('id', documentId).single());
+    const { data, error } = await sb.storage.from('documenten').createSignedUrl(doc.pad, 120);
+    if (error) throw new Error(error.message);
+    if (venster) venster.location = data.signedUrl; else location.href = data.signedUrl;
+  } catch (e) { if (venster) venster.close(); fout({ message: 'De factuur kan niet geopend worden.' }); schermVme(); }
+}
+
 function bindKosten() {
+  const kosten = Object.fromEntries(S.d.kosten.map((k) => [k.id, k])), vak = document.getElementById('kfbestand');
+  document.querySelectorAll('[data-kf]').forEach((e) => { e.onclick = (ev) => { ev.stopPropagation(); factuurOpenen(kosten[e.dataset.kf].document_id); }; });
+  document.querySelectorAll('[data-kplus]').forEach((b) => { b.onclick = () => { vak.dataset.kost = b.dataset.kplus; vak.value = ''; vak.click(); }; });
+  if (vak) vak.onchange = async () => {
+    const bestand = vak.files[0]; if (!bestand) return;
+    try { await factuurOpladen(bestand, { p_kost: vak.dataset.kost }); await naBoeking('De factuur is toegevoegd.'); } catch (e) { fout(e); schermVme(); }
+  };
   const f = document.getElementById('ff'); if (!f) return;
   document.getElementById('pluslijn').onclick = () => document.getElementById('lijnen').insertAdjacentHTML('beforeend', lijnHtml());
   f.onsubmit = async (ev) => {
@@ -288,8 +329,10 @@ function bindKosten() {
         lev = (await q(sb.from('leverancier').insert({ kantoor_id: S.kantoor.id, naam }).select('id').single())).id;
       }
       await zorgBasis();
-      await q(sb.rpc('boek_aankoopfactuur', { p_boekjaar: S.bj.id, p_dagboek: 'A1', p_leverancier: lev, p_datum: f.datum.value, p_lijnen: lijnen, p_document_ref: f.ref.value || null }));
-      await naBoeking(`Factuur geboekt: ${eur(som(lijnen, (l) => l.bedrag))} over ${lijnen.length} lijn(en).`);
+      const bestand = f.stuk.files[0];
+      const boeking = await q(sb.rpc('boek_aankoopfactuur', { p_boekjaar: S.bj.id, p_dagboek: 'A1', p_leverancier: lev, p_datum: f.datum.value, p_lijnen: lijnen, p_document_ref: f.ref.value || null }));
+      const erbij = await factuurErbij(bestand, { p_boeking: boeking });
+      await naBoeking(`Factuur geboekt: ${eur(som(lijnen, (l) => l.bedrag))} over ${lijnen.length} lijn(en).${erbij}`);
     } catch (e) { fout(e); schermVme(); }
   };
 }

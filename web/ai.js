@@ -31,12 +31,12 @@ UIT.bind.ai = () => {
       const bijlage = bestand ? { soort: bestand.type, naam: bestand.name, base64: await alsBase64(bestand) } : null;
       const { data, error } = await sb.functions.invoke('ai-boekhouder', { body: { vme_id: v.id, boekjaar_id: S.bj.id, vraag: f.vraag.value, bijlage } });
       if (error) { let tekst = error.message; try { tekst = (await error.context.json()).fout ?? tekst; } catch (e) { /* geen uitleg van de functie */ } throw new Error(tekst); }
-      toonVoorstel(data);
+      toonVoorstel(data, bestand);
     } catch (e) { mis(e.message); }
     knop.disabled = false;
   };
 
-  function toonVoorstel({ voorstel: p, opmerkingen }) {
+  function toonVoorstel({ voorstel: p, opmerkingen }, bestand) {
     if (!p) return mis(opmerkingen.join(' '));
     const twijfels = (p.twijfels ?? []).map((t) => `<p><span class="pil warn">twijfel</span> ${esc(t)}</p>`).join('');
     if (p.soort === 'rappel') { uit.innerHTML = `<div class="melding fout"><b>Dit is een rappel of aanmaning en wordt niet geboekt.</b> Laad de oorspronkelijke factuur op om ze te boeken.</div><p>${esc(p.uitleg)}</p>${twijfels}`; return; }
@@ -61,9 +61,10 @@ UIT.bind.ai = () => {
           if (dubbel.length) throw new Error(`Factuur ${p.factuurnummer} van ${lev.naam} is al geboekt.`);
         }
         await zorgBasis();
-        await q(sb.rpc('boek_aankoopfactuur', { p_boekjaar: S.bj.id, p_dagboek: 'A1', p_leverancier: lev.id, p_datum: p.factuurdatum, p_document_ref: p.factuurnummer ?? null, p_omschrijving: lev.naam,
+        const boeking = await q(sb.rpc('boek_aankoopfactuur', { p_boekjaar: S.bj.id, p_dagboek: 'A1', p_leverancier: lev.id, p_datum: p.factuurdatum, p_document_ref: p.factuurnummer ?? null, p_omschrijving: lev.naam,
           p_lijnen: p.lijnen.map((l) => ({ rekening: l.rekening, sleutel: l.sleutel, kostkavel: l.kavel, bedrag: l.bedrag, btw: l.btw, omschrijving: l.periode })) }));
-        await naBoeking(`Geboekt op voorstel van de AI-boekhouder: ${eur(p.totaal)} van ${lev.naam}.`);
+        const erbij = await factuurErbij(bestand, { p_boeking: boeking });
+        await naBoeking(`Geboekt op voorstel van de AI-boekhouder: ${eur(p.totaal)} van ${lev.naam}.${erbij}`);
       } catch (e) { fout(e); schermVme(); }
     };
   }
