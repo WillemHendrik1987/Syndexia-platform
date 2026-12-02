@@ -64,13 +64,14 @@ UIT.tabs.push(['dossiers', 'Dossiers']);
 UIT.fn.dossiers = () => '<div id="tabinhoud"><p class="leeg">Laden…</p></div>';
 UIT.bind.dossiers = async () => {
   const v = S.vme, d = S.d, doel = document.getElementById('tabinhoud');
-  let dossiers, notities = [], taken, leden, mails = [];
+  let dossiers, notities = [], taken, leden, mails = [], fotos = [];
   try {
     [dossiers, taken, leden] = await Promise.all([
       q(sb.from('dossier').select('id, nummer, titel, soort, status, omschrijving, kavel_id, leverancier_id, geopend_op, afgesloten_op, bron, categorie, dringend, melder_naam, melder_contact, melder_plaats, ai_samenvatting, gevraagd_aan, aanvaard_op').eq('vme_id', v.id).order('nummer', { ascending: false })),
       q(sb.from('taak').select('id, dossier_id, titel, omschrijving, vervaldatum, toegewezen_aan, klaar_op').eq('vme_id', v.id).order('vervaldatum')),
       werkLeden(),
     ]);
+    if (dossiers.length) fotos = await q(sb.from('document').select('id, dossier_id, naam, pad').in('dossier_id', dossiers.map((x) => x.id)).order('aangemaakt_op'));
     if (dossiers.length) notities = await q(sb.from('dossier_notitie').select('dossier_id, tekst, auteur, aangemaakt_op').in('dossier_id', dossiers.map((x) => x.id)).order('aangemaakt_op'));
     // Gesprekken uit de mailbox die aan een dossier hangen (alleen de verwijzing; de mail zelf staat in Gmail).
     if (dossiers.length) { try { mails = await q(sb.from('dossier_mail').select('id, dossier_id, gmail_id, van, onderwerp, datum').in('dossier_id', dossiers.map((x) => x.id)).order('datum')); } catch (e) { mails = []; } }
@@ -87,11 +88,12 @@ UIT.bind.dossiers = async () => {
         <p><button>Dossier openen</button></p></form></details></div>
     ${toon1.map((x) => { const tk = taken.filter((t) => t.dossier_id === x.id), nt = notities.filter((n) => n.dossier_id === x.id), nOpen = tk.filter((t) => !t.klaar_op).length;
       return `<div class="kaart"><details class="dossier" data-id="${x.id}"${S.dossierOpen === x.id ? ' open' : ''}>
-        <summary style="cursor:pointer"><b>#${x.nummer} ${esc(x.titel)}</b> ${pil(x.status)}${x.dringend ? ' <span class="pil fout">dringend</span>' : ''}${x.bron === 'qr' ? ' <span class="pil">QR-melding</span>' : ''} <span class="klein">${esc(x.soort)} · geopend ${dat(x.geopend_op)}${x.afgesloten_op ? ` · afgesloten ${dat(x.afgesloten_op)}` : ''}${nOpen ? ` · ${nOpen} open taak${nOpen === 1 ? '' : 'en'}` : ''}</span></summary>
+        <summary style="cursor:pointer"><b>#${x.nummer} ${esc(x.titel)}</b> ${pil(x.status)}${x.dringend ? ' <span class="pil fout">dringend</span>' : ''}${x.bron === 'qr' ? ' <span class="pil">QR-melding</span>' : ''}${x.bron === 'rondgang' ? ' <span class="pil">rondgang</span>' : ''} <span class="klein">${esc(x.soort)} · geopend ${dat(x.geopend_op)}${x.afgesloten_op ? ` · afgesloten ${dat(x.afgesloten_op)}` : ''}${nOpen ? ` · ${nOpen} open taak${nOpen === 1 ? '' : 'en'}` : ''}</span></summary>
         ${x.bron !== 'intern' && x.melder_naam ? `<p class="klein">${x.bron === 'portaal' ? 'Via het eigenaarsportaal gemeld' : 'Gemeld'} door <b>${esc(x.melder_naam)}</b> (${esc(x.melder_contact)})${x.melder_plaats ? ` · ${esc(x.melder_plaats)}` : ''}${x.categorie ? ` · ${esc(x.categorie)}` : ''}</p>
           ${x.gevraagd_aan ? `<p class="klein">Vraag tot interventie verstuurd naar ${esc(d.leveranciers.find((l) => l.id === x.gevraagd_aan)?.naam ?? 'leverancier')}: ${x.aanvaard_op ? `<span class="pil ok">aangenomen op ${werkTijd(x.aanvaard_op)}</span>` : '<span class="pil warn">nog niet aangenomen</span>'}</p>` : ''}
           ${x.ai_samenvatting ? `<p class="klein"><b>Samenvatting AI:</b> ${esc(x.ai_samenvatting)}</p>` : ''}` : ''}
         ${x.omschrijving ? `<p style="white-space:pre-wrap">${esc(x.omschrijving)}</p>` : ''}
+        ${fotos.some((f) => f.dossier_id === x.id) ? `<div class="dfotos">${fotos.filter((f) => f.dossier_id === x.id).map((f) => `<button type="button" class="dfoto" data-foto="${f.id}" title="${esc(f.naam)}"><span class="klein">foto</span></button>`).join('')}</div>` : ''}
         ${mails.some((m) => m.dossier_id === x.id) ? `<div class="dmails"><b>Mails</b>${mails.filter((m) => m.dossier_id === x.id).map((m) => `<p><a href="#/mailbox/mail/${esc(m.gmail_id)}">${esc(m.onderwerp || '(geen onderwerp)')}</a> <span class="klein">${esc((/^\s*"?([^"<]*?)"?\s*</.exec(m.van ?? '')?.[1] || m.van || '').trim())}${m.datum ? ` · ${dat(m.datum)}` : ''}</span> <button type="button" class="stil" data-maillos="${m.id}" title="Dit gesprek van het dossier ontkoppelen">Ontkoppelen</button></p>`).join('')}</div>` : ''}
         <form class="fds" data-id="${x.id}"><div class="rij">${veld('Status', kies('status', werkOpties(DOSSIER_STATUS, x.status)))}${veld('Soort', kies('soort', werkOpties(DOSSIER_SOORT, x.soort)))}${veld('Kavel', kies('kavel', werkOpties(kavelOpt, x.kavel_id, 'gemene delen')))}${veld('Leverancier', kies('lev', werkOpties(levOpt, x.leverancier_id, 'nog geen')))}</div>
           <p><button class="stil">Wijziging opslaan</button></p></form>
@@ -111,6 +113,15 @@ UIT.bind.dossiers = async () => {
   doel.querySelectorAll('details.dossier').forEach((el) => { el.ontoggle = () => { if (el.open) S.dossierOpen = el.dataset.id; else if (S.dossierOpen === el.dataset.id) S.dossierOpen = null; }; });
   doel.querySelectorAll('[data-maillos]').forEach((b) => { b.onclick = async () => { S.dossierOpen = b.closest('details.dossier')?.dataset.id ?? S.dossierOpen; try { await q(sb.from('dossier_mail').delete().eq('id', b.dataset.maillos)); S.bericht = { soort: 'ok', tekst: 'Het gesprek is ontkoppeld. De mail zelf blijft in de mailbox.' }; } catch (e) { fout(e); } opnieuw(); }; });
   const alle = document.getElementById('dalle'); if (alle) alle.onchange = () => { S.dossierAlle = alle.checked; opnieuw(); };
+  // Foto's van een dossier: de miniatuur komt pas als het dossier opengeklapt wordt (een link die 10 minuten geldt); een klik opent de foto groot.
+  const paden = Object.fromEntries(fotos.map((f) => [f.id, f.pad]));
+  const toonFotos = (det) => det.querySelectorAll('.dfoto:not([data-klaar])').forEach(async (b) => {
+    b.dataset.klaar = '1';
+    const { data } = await sb.storage.from('documenten').createSignedUrl(paden[b.dataset.foto], 600);
+    if (!data?.signedUrl) return;
+    b.innerHTML = `<img src="${esc(data.signedUrl)}" alt="${esc(b.title)}" loading="lazy">`; b.onclick = () => window.open(data.signedUrl, '_blank');
+  });
+  doel.querySelectorAll('details.dossier').forEach((det) => { if (det.open) toonFotos(det); det.addEventListener('toggle', () => { if (det.open) toonFotos(det); }); });
   const stuur = (selector, werk) => doel.querySelectorAll(selector).forEach((f) => { f.onsubmit = async (ev) => {
     ev.preventDefault(); if (f.dataset.id) S.dossierOpen = f.dataset.id;
     try { await werk(f); } catch (e) { fout(e); }
