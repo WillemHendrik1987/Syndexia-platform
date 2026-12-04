@@ -272,7 +272,13 @@ function tabKosten() {
     ${d.kosten.some((k) => !k.document_id) && !S.bj?.afgesloten ? `<div class="kaart" id="kfauto"><h3 style="margin-top:0">Facturen automatisch koppelen</h3>
       <p class="klein">${d.kosten.filter((k) => !k.document_id).length} kost(en) hebben nog geen factuur. Staan de facturen als pdf of foto bij Documenten (laad daar eerst je map in), dan leest de AI ze en hangt elke factuur aan de kost met hetzelfde bedrag en dezelfde datum. Bij twijfel kies jij. Er wordt niets geboekt of gewijzigd behalve de koppeling.</p>
       <div class="rij"><div style="flex:2 1 220px"><label>Welke map met facturen?</label><select id="kfmap"><option value="">Alle mappen</option></select></div><div style="flex:0 0 auto"><button type="button" id="kfstart">Koppelen starten</button></div></div>
-      <div id="kfuit"></div></div>` : ''}`;
+      <div id="kfuit"></div></div>` : ''}
+    ${!S.bj?.afgesloten ? `<div class="kaart" id="kkaart"><h3 style="margin-top:0">Gedeelde facturenmap (alle gebouwen)</h3>
+      <p class="klein">Komen de facturen van alle gebouwen in één map terecht? Laad die map hier in. De AI leest elk document, ook voor welk gebouw het is, en hangt elke factuur aan de juiste kost van het juiste gebouw. Staat het gebouw er niet duidelijk op, dan kies jij. Opnieuw inladen voegt alleen nieuwe bestanden toe.</p>
+      <p class="klein" id="kkstand">Even tellen…</p>
+      <input type="file" id="kkmap" webkitdirectory multiple hidden><input type="file" id="kklos" accept=".pdf,image/*" multiple hidden>
+      <p><button type="button" class="stil" id="kkmapknop">Map inladen</button> <button type="button" class="stil" id="kklosknop">Losse bestanden</button> <button type="button" id="kkstart">Lezen en koppelen</button></p>
+      <div id="kkuit"></div></div>` : ''}`;
 }
 
 // De standaardrekeningen (leveranciers, mede-eigenaars, bank…) en dagboeken moeten bestaan voor je kan boeken.
@@ -359,7 +365,78 @@ function toonKoppelResultaat() {
   }; });
 }
 
+// ---- de gedeelde facturenmap van het kantoor ----------------------------------------------------
+// Facturen van alle gebouwen door elkaar. Inladen zet de bestanden in de opslag onder <kantoor>/_facturen/ met een rij
+// in de tabel facturenmap; wat er al staat (zelfde map, naam en grootte) wordt overgeslagen. Er wordt nog niets gelezen.
+async function kantoorStand() {
+  const vak = document.getElementById('kkstand'); if (!vak) return;
+  const tel = async (f) => { const { count, error } = await f(sb.from('facturenmap').select('id', { count: 'exact', head: true }).eq('kantoor_id', S.kantoor.id)); if (error) throw error; return count ?? 0; };
+  try { const [alle, nieuw, klaar] = await Promise.all([tel((x) => x), tel((x) => x.is('soort', null)), tel((x) => x.not('document_id', 'is', null))]);
+    vak.textContent = alle ? `${alle} document(en) in de gedeelde map: ${nieuw} nog te lezen, ${klaar} aan een kost gekoppeld.` : 'Er is nog niets ingeladen.'; }
+  catch (e) { vak.textContent = 'De gedeelde map kan niet geteld worden.'; }
+}
+async function facturenmapInladen(lijst) {
+  const uit = document.getElementById('kkuit'), alle = [...lijst], mapVan = (b) => (b.webkitRelativePath || '').split('/').slice(0, -1).join('/').slice(0, 300);
+  const goed = alle.filter((b) => /\.(pdf|jpe?g|png|webp)$/i.test(b.name) && b.size > 0 && b.size <= 6000000);
+  uit.innerHTML = '<p class="klein">Even kijken wat er al staat…</p>';
+  try {
+    const staat = new Set();
+    for (let van = 0; van < 100000; van += 1000) { const d = await q(sb.from('facturenmap').select('map, naam, grootte').eq('kantoor_id', S.kantoor.id).order('id').range(van, van + 999)); d.forEach((x) => staat.add(`${x.map}|${x.naam}|${x.grootte}`)); if (d.length < 1000) break; }
+    const nieuw = goed.filter((b) => { const s = `${mapVan(b)}|${b.name}|${b.size}`; if (staat.has(s)) return false; staat.add(s); return true; }); let klaar = 0, mislukt = 0, volgende = 0;
+    const stand = () => { uit.innerHTML = `<p class="klein">Bezig met inladen: ${klaar + mislukt} van ${nieuw.length}… Laat dit scherm open.</p>`; }; stand();
+    const werk = async () => { while (volgende < nieuw.length) { const b = nieuw[volgende++], ext = (b.name.match(/\.([A-Za-z0-9]{1,8})$/) ?? [])[1].toLowerCase(), pad = `${S.kantoor.id}/_facturen/${crypto.randomUUID()}.${ext}`;
+      const op = await sb.storage.from('documenten').upload(pad, b, { contentType: b.type || (ext === 'pdf' ? 'application/pdf' : 'application/octet-stream'), upsert: false });
+      if (op.error) { mislukt += 1; stand(); continue; }
+      const rij = await sb.from('facturenmap').insert({ kantoor_id: S.kantoor.id, map: mapVan(b), naam: b.name, pad, grootte: b.size });
+      if (rij.error) { await sb.storage.from('documenten').remove([pad]); mislukt += 1; } else klaar += 1; stand(); } };
+    await Promise.all([werk(), werk(), werk()]);
+    uit.innerHTML = `<p class="melding ${mislukt ? 'fout' : 'ok'}">${klaar} document(en) ingeladen${goed.length - nieuw.length ? `, ${goed.length - nieuw.length} stonden er al` : ''}${alle.length - goed.length ? `, ${alle.length - goed.length} overgeslagen (geen pdf of foto, of groter dan 6 MB)` : ''}${mislukt ? `, ${mislukt} mislukt: laad de map opnieuw in om die alsnog toe te voegen` : ''}. Klik nu op "Lezen en koppelen".</p>`;
+  } catch (e) { uit.innerHTML = `<p class="melding fout">${esc(e.message)}</p>`; }
+  kantoorStand();
+}
+const roepKoppel = async (inhoud) => { const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SB_URL}/functions/v1/koppel-facturen`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token ?? ''}` }, body: JSON.stringify(inhoud) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d?.fout ?? `De functie antwoordt niet (${r.status}).`); return d; };
+// Lezen en koppelen: per ronde hoogstens 5 documenten, tot alles gelezen is. Wat eenduidig past is dan al gekoppeld.
+async function kantoorKoppel() {
+  const uit = document.getElementById('kkuit'), knop = document.getElementById('kkstart'), totaal = { gelezen: 0, gekoppeld: [] }; let laatste = null;
+  knop.disabled = true; uit.innerHTML = '<p class="klein">De AI leest de documenten, vijf per keer. Bij een grote map duurt dit lang; laat dit scherm open. Stoppen mag: wat gelezen is blijft bewaard.</p><p id="kkloop" class="klein"></p>';
+  try {
+    for (let ronde = 0; ronde < 1000; ronde++) {
+      const d = await roepKoppel({ kantoor_id: S.kantoor.id }); totaal.gelezen += d.gelezen; totaal.gekoppeld.push(...d.gekoppeld); laatste = d;
+      const stand = document.getElementById('kkloop'); if (!stand) return;   // het scherm is verlaten
+      stand.textContent = `${totaal.gelezen} document(en) gelezen, ${totaal.gekoppeld.length} gekoppeld, nog ${d.resterend} te lezen…`;
+      if (!d.resterend || (!d.gelezen && !d.gekoppeld.length)) break;
+    }
+  } catch (e) { knop.disabled = false; uit.innerHTML = `<p class="melding fout">${esc(e.message)}</p>${totaal.gekoppeld.length ? `<p class="klein">Wat al gekoppeld was (${totaal.gekoppeld.length}) blijft staan. Start opnieuw om verder te gaan.</p>` : ''}`; kantoorStand(); return; }
+  S.kfkantoor = { ...laatste, gekoppeld: totaal.gekoppeld, gelezen: totaal.gelezen, kantoor: S.kantoor.id };
+  await naBoeking(`${totaal.gekoppeld.length} factu(u)r(en) uit de gedeelde map gekoppeld.`);
+}
+function toonKantoorResultaat() {
+  const u = S.kfkantoor, uit = document.getElementById('kkuit'); if (!u || !uit || u.kantoor !== S.kantoor.id) return;
+  const kort = (l) => [l.vme_naam, l.datum ? dat(l.datum) : null, l.bedrag != null ? eur(l.bedrag) : null, l.leverancier].filter(Boolean).map(esc).join(' · ');
+  const over = Object.entries(u.overgeslagen ?? {});
+  uit.innerHTML = `<p class="melding ok">${u.gekoppeld.length} factu(u)r(en) gekoppeld${u.gelezen ? `, ${u.gelezen} document(en) gelezen` : ''}. Over alle ${u.gebouwen} gebouwen hebben ${u.kosten_zonder_factuur} kost(en) nog geen factuur.</p>
+    ${u.waarschuwing ? `<p class="melding fout">${esc(u.waarschuwing)}</p>` : ''}
+    ${u.gekoppeld.length ? `<details><summary>Gekoppeld (${u.gekoppeld.length})</summary><ul>${u.gekoppeld.map((g) => `<li>${esc(g.naam)} <span class="klein">${kort(g)}</span></li>`).join('')}</ul></details>` : ''}
+    ${u.twijfel.length ? `<h4>Kies zelf (${u.twijfel_aantal})</h4>${u.twijfel.map((t, i) => `<div class="kftwijfel"><p><b>${esc(t.naam)}</b> ${t.pad ? `<button type="button" class="stil" data-kkzie="${i}">Bekijken</button>` : ''}<br><span class="klein">${kort(t)} — ${esc(t.reden)}</span></p>
+      ${(t.kandidaten ?? []).map((k) => `<p><button type="button" class="stil" data-kkkies="${esc(t.document_id)}" data-kost="${esc(k.kost_id)}">Koppel aan ${esc(k.vme_naam ?? '')} · ${esc(dat(k.datum))} · ${esc(eur(k.bedrag))} · ${esc(k.leverancier ?? k.omschrijving ?? 'kost')}</button></p>`).join('')}</div>`).join('')}` : ''}
+    ${u.geen_aantal ? `<details><summary>Facturen voor een gebouw in Portiek waar geen kost bij past (${u.geen_aantal})</summary><p class="klein">Mogelijk is de kost nog niet geboekt, of met een ander bedrag.</p><ul>${u.geen.map((g) => `<li>${esc(g.naam)} <span class="klein">${kort(g)}</span></li>`).join('')}</ul></details>` : ''}
+    ${u.ander_aantal ? `<p class="klein">${u.ander_aantal} document(en) zijn voor een gebouw dat niet in Portiek staat, of het gebouw is niet te herkennen.</p>` : ''}
+    ${over.length ? `<p class="klein">Overgeslagen: ${over.map(([reden, n]) => `${n} × ${esc(reden)}`).join(' ')}</p>` : ''}`;
+  uit.querySelectorAll('[data-kkzie]').forEach((b) => { b.onclick = () => { const t = u.twijfel[Number(b.dataset.kkzie)]; toonBestand(t.pad, t.naam); }; });
+  uit.querySelectorAll('[data-kkkies]').forEach((b) => { b.onclick = async () => {
+    try { b.disabled = true; await roepKoppel({ actie: 'koppel', factuur_id: b.dataset.kkkies, kost_id: b.dataset.kost }); u.twijfel = u.twijfel.filter((t) => t.document_id !== b.dataset.kkkies); u.twijfel_aantal -= 1; u.gekoppeld.push({ naam: 'zelf gekozen' }); u.kosten_zonder_factuur -= 1; await naBoeking('De factuur is gekoppeld.'); }
+    catch (e) { b.disabled = false; fout(e); schermVme(); }
+  }; });
+}
+
 function bindKosten() {
+  const kkstart = document.getElementById('kkstart');
+  if (kkstart) {
+    kkstart.onclick = kantoorKoppel; kantoorStand(); toonKantoorResultaat();
+    for (const [knop, vak] of [['kkmapknop', 'kkmap'], ['kklosknop', 'kklos']]) { const v = document.getElementById(vak); document.getElementById(knop).onclick = () => v.click(); v.onchange = () => { if (v.files.length) facturenmapInladen(v.files); v.value = ''; }; }
+  }
   const kfstart = document.getElementById('kfstart');
   if (kfstart) {
     kfstart.onclick = koppelFacturenAuto; toonKoppelResultaat();
