@@ -106,10 +106,8 @@ function schermPortaal(p, metTerug = false, kijk = null) {
       .finally(() => { if (!document.getElementById('ptkosten')) return; const vak0 = document.querySelector('#fptv [name=vraag]'), getypt = vak0?.value ?? ''; opnieuw(); const vak = document.querySelector('#fptv [name=vraag]'); if (vak && getypt) vak.value = getypt; }); }
   document.querySelectorAll('[data-pkost]').forEach((e) => { e.onclick = async (ev) => {
     ev.stopPropagation();
-    const k = st.kosten.rijen.find((x) => x.id === e.dataset.pkost), venster = window.open('', '_blank');
-    const { data, error } = await sb.storage.from('documenten').createSignedUrl(k.pad, 120);
-    if (error) { if (venster) venster.close(); fout({ message: 'Deze factuur kan niet geopend worden.' }); return opnieuw(); }
-    if (venster) venster.location = data.signedUrl; else location.href = data.signedUrl;
+    const k = st.kosten.rijen.find((x) => x.id === e.dataset.pkost);
+    await toonBestand(k.pad, [k.leverancier, k.omschrijving].filter(Boolean).join(' - ') || 'Factuur');   // voorbeeld in het scherm zelf
   }; });
   const kies1 = document.getElementById('ptvme'); if (kies1) kies1.onchange = () => { st.vme = kies1.value; opnieuw(); };
   document.querySelectorAll('.ptkopie').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.kopie); b.textContent = 'Gekopieerd'; setTimeout(() => { b.textContent = 'Kopiëren'; }, 1800); } catch (e) { b.textContent = 'Selecteer en kopieer zelf'; } }; });

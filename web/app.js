@@ -296,14 +296,27 @@ async function factuurErbij(bestand, doel) {
   try { await factuurOpladen(bestand, doel); return ' De factuur zit erbij.'; }
   catch (e) { return ` De factuur zelf kon niet bewaard worden (${e.message}): voeg ze toe in de lijst hieronder.`; }
 }
+// Toont een bestand uit de opslag in een venster over het scherm: een pdf in een kader, een foto als beeld.
+// Kan de browser het niet tonen (bv. sommige gsm's met een pdf), dan staat bovenaan de knop "Nieuw tabblad".
+async function toonBestand(pad, naam) {
+  document.getElementById('voorbeeld')?.remove();
+  const laag = document.createElement('div'); laag.id = 'voorbeeld'; laag.setAttribute('role', 'dialog'); laag.setAttribute('aria-modal', 'true'); laag.setAttribute('aria-label', naam || 'Document');
+  laag.innerHTML = `<div class="vbkader"><div class="vbkop"><b>${esc(naam || 'Document')}</b><span><a class="knop stil" id="vbnieuw" target="_blank" rel="noopener" hidden>Nieuw tabblad</a><button type="button" class="stil" id="vbdicht" aria-label="Sluiten">Sluiten</button></span></div><div class="vbinhoud"><p class="leeg">Even laden…</p></div></div>`;
+  const dicht = () => { laag.remove(); document.removeEventListener('keydown', toets); }, toets = (ev) => { if (ev.key === 'Escape') dicht(); };
+  laag.onclick = (ev) => { if (ev.target === laag) dicht(); }; document.addEventListener('keydown', toets); document.body.append(laag);
+  laag.querySelector('#vbdicht').onclick = dicht; laag.querySelector('#vbdicht').focus();
+  const { data, error } = await sb.storage.from('documenten').createSignedUrl(pad, 600), vak = laag.querySelector('.vbinhoud');
+  if (error || !data?.signedUrl) { vak.innerHTML = '<p class="melding fout">Dit bestand kan niet geopend worden.</p>'; return false; }
+  const link = laag.querySelector('#vbnieuw'); link.href = data.signedUrl; link.hidden = false;
+  const ext = (String(pad).toLowerCase().match(/\.([a-z0-9]{1,5})$/) ?? [])[1];
+  if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) vak.innerHTML = `<img src="${esc(data.signedUrl)}" alt="${esc(naam || '')}">`;
+  else if (ext === 'pdf') vak.innerHTML = `<iframe src="${esc(data.signedUrl)}" title="${esc(naam || 'Document')}"></iframe>`;
+  else vak.innerHTML = '<p class="leeg">Van dit soort bestand is er geen voorbeeld. Open het met "Nieuw tabblad".</p>';
+  return true;
+}
 async function factuurOpenen(documentId) {
-  const venster = window.open('', '_blank');   // meteen openen, anders houdt de browser het venster tegen
-  try {
-    const doc = await q(sb.from('document').select('pad').eq('id', documentId).single());
-    const { data, error } = await sb.storage.from('documenten').createSignedUrl(doc.pad, 120);
-    if (error) throw new Error(error.message);
-    if (venster) venster.location = data.signedUrl; else location.href = data.signedUrl;
-  } catch (e) { if (venster) venster.close(); fout({ message: 'De factuur kan niet geopend worden.' }); schermVme(); }
+  try { const doc = await q(sb.from('document').select('pad, naam').eq('id', documentId).single()); await toonBestand(doc.pad, doc.naam); }
+  catch (e) { fout({ message: 'De factuur kan niet geopend worden.' }); schermVme(); }
 }
 
 function bindKosten() {
