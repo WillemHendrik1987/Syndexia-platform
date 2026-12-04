@@ -268,7 +268,11 @@ function tabKosten() {
       <div id="lijnen">${lijnHtml()}</div>
       <p><button type="button" class="stil" id="pluslijn">+ lijn toevoegen</button> <button>Factuur boeken</button></p></form></details>`;
   return `${formulier}<div class="kaart"><h3 style="margin-top:0">Kosten ${esc(S.bj?.omschrijving ?? '')}</h3>${tabel(['Datum', 'Stuk', 'Rekening', 'Leverancier', 'Omschrijving', 'Verdeling', '#Bedrag', '#Btw', 'Factuur'], rijen, voet)}<input type="file" id="kfbestand" accept=".pdf,image/*" hidden>
-    <p class="klein">Klik op een kost om de factuur te bekijken. Eigenaars zien deze kosten en facturen ook in hun portaal; een kost op één kavel alleen de eigenaar van die kavel.</p></div>`;
+    <p class="klein">Klik op een kost om de factuur te bekijken. Eigenaars zien deze kosten en facturen ook in hun portaal; een kost op één kavel alleen de eigenaar van die kavel.</p></div>
+    ${d.kosten.some((k) => !k.document_id) && !S.bj?.afgesloten ? `<div class="kaart" id="kfauto"><h3 style="margin-top:0">Facturen automatisch koppelen</h3>
+      <p class="klein">${d.kosten.filter((k) => !k.document_id).length} kost(en) hebben nog geen factuur. Staan de facturen als pdf of foto bij Documenten (laad daar eerst je map in), dan leest de AI ze en hangt elke factuur aan de kost met hetzelfde bedrag en dezelfde datum. Bij twijfel kies jij. Er wordt niets geboekt of gewijzigd behalve de koppeling.</p>
+      <div class="rij"><div style="flex:2 1 220px"><label>Welke map met facturen?</label><select id="kfmap"><option value="">Alle mappen</option></select></div><div style="flex:0 0 auto"><button type="button" id="kfstart">Koppelen starten</button></div></div>
+      <div id="kfuit"></div></div>` : ''}`;
 }
 
 // De standaardrekeningen (leveranciers, mede-eigenaars, bank…) en dagboeken moeten bestaan voor je kan boeken.
@@ -319,7 +323,51 @@ async function factuurOpenen(documentId) {
   catch (e) { fout({ message: 'De factuur kan niet geopend worden.' }); schermVme(); }
 }
 
+// Facturen automatisch koppelen: roept de functie "koppel-facturen" aan tot alle documenten gelezen zijn.
+// Elke ronde leest hoogstens 5 documenten; wat eenduidig past is dan al gekoppeld. Het scherm toont de voortgang
+// en op het einde wat gekoppeld is, waar jij moet kiezen en welke documenten bij geen enkele kost passen.
+async function koppelFacturenAuto() {
+  const uit = document.getElementById('kfuit'), knop = document.getElementById('kfstart'), map = document.getElementById('kfmap').value;
+  const { data: { session } } = await sb.auth.getSession(), totaal = { gelezen: 0, gekoppeld: [] }; let laatste = null;
+  knop.disabled = true; uit.innerHTML = '<p class="klein">De AI leest de documenten. Dit kan enkele minuten duren; laat dit scherm open.</p><p id="kfstand" class="klein"></p>';
+  try {
+    for (let ronde = 0; ronde < 200; ronde++) {
+      const r = await fetch(`${SB_URL}/functions/v1/koppel-facturen`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token ?? ''}` }, body: JSON.stringify({ vme_id: S.vme.id, map }) });
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d?.fout ?? `De functie antwoordt niet (${r.status}).`);
+      totaal.gelezen += d.gelezen; totaal.gekoppeld.push(...d.gekoppeld); laatste = d;
+      const stand = document.getElementById('kfstand'); if (stand) stand.textContent = `${totaal.gelezen} document(en) gelezen, ${totaal.gekoppeld.length} gekoppeld, nog ${d.resterend} te lezen…`;
+      if (!d.resterend || (!d.gelezen && !d.gekoppeld.length)) break;
+    }
+  } catch (e) { knop.disabled = false; uit.innerHTML = `<p class="melding fout">${esc(e.message)}</p>${totaal.gekoppeld.length ? `<p class="klein">Wat al gekoppeld was (${totaal.gekoppeld.length}) blijft staan. Start opnieuw om verder te gaan.</p>` : ''}`; return; }
+  S.kfauto = { ...laatste, gekoppeld: totaal.gekoppeld, gelezen: totaal.gelezen, vme: S.vme.id };
+  await naBoeking(`${totaal.gekoppeld.length} factu(u)r(en) gekoppeld.`);
+}
+// Het resultaat van de laatste ronde, onder de knop.
+function toonKoppelResultaat() {
+  const u = S.kfauto, uit = document.getElementById('kfuit'); if (!u || !uit || u.vme !== S.vme.id) return;
+  const kort = (l) => [l.datum ? dat(l.datum) : null, l.bedrag != null ? eur(l.bedrag) : null, l.leverancier].filter(Boolean).map(esc).join(' · ');
+  uit.innerHTML = `<p class="melding ok">${u.gekoppeld.length} factu(u)r(en) gekoppeld${u.gelezen ? `, ${u.gelezen} document(en) gelezen` : ''}. ${u.kosten_zonder_factuur} kost(en) hebben nog geen factuur.</p>
+    ${u.waarschuwing ? `<p class="melding fout">${esc(u.waarschuwing)}</p>` : ''}
+    ${u.twijfel.length ? `<h4>Kies zelf (${u.twijfel.length})</h4>${u.twijfel.map((t) => `<div class="kftwijfel"><p><b>${esc(t.naam)}</b> <button type="button" class="stil" data-kfzie="${esc(t.document_id)}">Bekijken</button><br><span class="klein">${kort(t)} — ${esc(t.reden)}</span></p>
+      ${(t.kandidaten ?? []).map((k) => `<p><button type="button" class="stil" data-kfkies="${esc(t.document_id)}" data-kost="${esc(k.kost_id)}">Koppel aan ${esc(dat(k.datum))} · ${esc(eur(k.bedrag))} · ${esc(k.leverancier ?? k.omschrijving ?? 'kost')}</button></p>`).join('')}</div>`).join('')}` : ''}
+    ${u.geen.length ? `<details><summary>Facturen waar geen kost bij past (${u.geen.length})</summary><p class="klein">Mogelijk is de kost nog niet geboekt, of met een ander bedrag.</p><ul>${u.geen.map((g) => `<li>${esc(g.naam)} <span class="klein">${kort(g)}</span></li>`).join('')}</ul></details>` : ''}
+    ${u.overgeslagen.length ? `<details><summary>Overgeslagen (${u.overgeslagen.length})</summary><ul>${u.overgeslagen.map((g) => `<li>${esc(g.naam)} <span class="klein">${esc(g.reden)}</span></li>`).join('')}</ul></details>` : ''}`;
+  uit.querySelectorAll('[data-kfzie]').forEach((b) => { b.onclick = () => factuurOpenen(b.dataset.kfzie); });
+  uit.querySelectorAll('[data-kfkies]').forEach((b) => { b.onclick = async () => {
+    try { await q(sb.rpc('koppel_factuur', { p_document: b.dataset.kfkies, p_kost: b.dataset.kost })); S.kfauto.twijfel = S.kfauto.twijfel.filter((t) => t.document_id !== b.dataset.kfkies); S.kfauto.gekoppeld.push({}); S.kfauto.kosten_zonder_factuur -= 1; await naBoeking('De factuur is gekoppeld.'); }
+    catch (e) { fout(e); }
+  }; });
+}
+
 function bindKosten() {
+  const kfstart = document.getElementById('kfstart');
+  if (kfstart) {
+    kfstart.onclick = koppelFacturenAuto; toonKoppelResultaat();
+    // de mappen bij Documenten, zodat je alleen de map met facturen kan laten lezen
+    sb.from('document').select('map').eq('vme_id', S.vme.id).limit(5000).then(({ data }) => { const keuze = document.getElementById('kfmap'); if (!keuze || !data) return;
+      const mappen = [...new Set(data.map((x) => x.map).filter(Boolean))].sort(); keuze.innerHTML = `<option value="">Alle mappen (${data.length} documenten)</option>${mappen.map((m) => `<option value="${esc(m)}">${esc(m)} (${data.filter((x) => x.map === m).length})</option>`).join('')}`;
+      const gok = mappen.find((m) => /factu/i.test(m)) ?? mappen.find((m) => /boekhoud|aankoop/i.test(m)); if (gok) keuze.value = gok; });
+  }
   const kosten = Object.fromEntries(S.d.kosten.map((k) => [k.id, k])), vak = document.getElementById('kfbestand');
   document.querySelectorAll('[data-kf]').forEach((e) => { e.onclick = (ev) => { ev.stopPropagation(); factuurOpenen(kosten[e.dataset.kf].document_id); }; });
   document.querySelectorAll('[data-kplus]').forEach((b) => { b.onclick = () => { vak.dataset.kost = b.dataset.kplus; vak.value = ''; vak.click(); }; });
