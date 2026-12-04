@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - eigenaarsportaal en contactbeheer.
+// Portiek - eigenaarsportaal en contactbeheer.
 //
 // PORTAAL. Een eigenaar is geen lid van het kantoor en mag geen enkele tabel lezen. Hij
 // roept één databankfunctie aan, portaal(), die alleen teruggeeft wat bij zijn bevestigde

@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - attesten van de gemene delen.
+// Portiek - attesten van de gemene delen.
 //
 // Drie soorten per VME: asbestattest, EPC gemene delen en keuring elektriciteit.
 // Het jongste attest van een soort bepaalt de stand; oudere blijven staan als historiek.

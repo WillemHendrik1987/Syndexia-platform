@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - overdracht en overname van een VME.
+// Portiek - overdracht en overname van een VME.
 //
 // OVERDRACHT (tabblad per VME)  één knop maakt het overdrachtsbestand: alle stamgegevens,
 //   de balans per boekjaar, wat openstaat, de dossiers en de lijst van documenten. Je kan

@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - koppeling tussen een map op je computer en de documenten van een VME.
+// Portiek - koppeling tussen een map op je computer en de documenten van een VME.
 //
 // In het tabblad Documenten koppel je één keer de map van het gebouw (bv. de map in OneDrive).
 // Daarna vergelijkt "Vergelijken" de map met het platform en zet "Synchroniseren" gelijk wat

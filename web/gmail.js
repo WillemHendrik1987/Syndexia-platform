@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - de Gmail-mailbox van het kantoor.
+// Portiek - de Gmail-mailbox van het kantoor.
 //
 // Is de mailbox gekoppeld, dan toont #/mailbox de echte mailbox in drie kolommen: links de
 // mappen (labels van Gmail), in het midden de lijst, rechts het leesvenster. Lezen, antwoorden,

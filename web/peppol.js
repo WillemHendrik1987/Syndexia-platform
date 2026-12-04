@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - Peppol-factuur (UBL 2.1) inlezen in het tabblad Kosten.
+// Portiek - Peppol-factuur (UBL 2.1) inlezen in het tabblad Kosten.
 //
 // Wat dit doet: een XML-factuur lezen, nagaan of ze voor deze VME is, de
 // leverancier herkennen of aanmaken, een dubbele boeking tegenhouden en een

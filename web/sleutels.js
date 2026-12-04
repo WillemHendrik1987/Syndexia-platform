@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - sleutelafhaal.
+// Portiek - sleutelafhaal.
 //
 //   tabblad Sleutels      de syndicus duidt aan welke aannemer welke sleutel komt afhalen.
 //                         Het platform maakt daar een afhaalbewijs van.
@@ -103,7 +103,7 @@ UIT.bind.sleutels = async () => {
     w.document.write(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Afhaalbewijs sleutel - ${esc(v.naam)}</title><style>body{font:14px/1.5 Georgia,serif;max-width:720px;margin:30px auto;padding:0 20px}pre{white-space:pre-wrap;font:inherit}img{height:80px;max-width:100%}small{color:#555}</style>
       <pre>${esc(r.tekst)}</pre><p><img src="${esc(r.beeld)}" alt=""><br>${esc(r.getekend_naam)}<br><small>getekend op ${tekenMoment(r.getekend_op)}</small></p>
       ${r.terug_op ? `<p>Sleutel terug op ${tekenMoment(r.terug_op)}${r.terug_notitie ? `: ${esc(r.terug_notitie)}` : ''}</p>` : ''}
-      <p><small>Elektronisch ondertekend via het Syndexia Platform. Vingerafdruk van de tekst (sha256): ${esc(r.vingerafdruk ?? '')}</small></p>`);
+      <p><small>Elektronisch ondertekend via Portiek. Vingerafdruk van de tekst (sha256): ${esc(r.vingerafdruk ?? '')}</small></p>`);
     w.document.close(); w.focus(); w.print(); }; });
 };
 

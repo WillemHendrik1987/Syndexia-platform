@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - mailbox.
+// Portiek - mailbox.
 //
 // De mailbox van het kantoor stuurt een kopie van elke inkomende mail door naar een
 // ontvangstadres. "Mails ophalen" laat de Edge Function "mailbox" de nieuwe mails

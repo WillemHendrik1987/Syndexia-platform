@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - ondertekenen en de nachtronde.
+// Portiek - ondertekenen en de nachtronde.
 //
 // ONDERTEKENEN
 //   tabblad Ondertekenen   de syndicus zet een tekst klaar (bv. het verslag van een vergadering),
@@ -83,7 +83,7 @@ UIT.bind.tekenen = async () => {
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(x.titel)}</title><style>body{font:14px/1.5 Georgia,serif;max-width:720px;margin:30px auto;padding:0 20px}pre{white-space:pre-wrap;font:inherit}td{padding:8px 14px 8px 0;vertical-align:bottom;border-bottom:1px solid #ccc}img{height:60px}small{color:#555}</style>
       <h1 style="font-size:20px">${esc(x.titel)}</h1><p>${esc(v.naam)}</p><pre>${esc(x.tekst)}</pre><h2 style="font-size:16px">Handtekeningen</h2>
       <table>${lijst.map((t) => `<tr><td>${esc(t.naam)}</td><td>${t.beeld ? `<img src="${esc(t.beeld)}" alt="">` : '<i>niet getekend</i>'}</td><td>${t.getekend_op ? `${esc(t.getekend_naam)}<br><small>${tekenMoment(t.getekend_op)}</small>` : ''}</td></tr>`).join('')}</table>
-      <p><small>Elektronisch ondertekend via het Syndexia Platform. Vingerafdruk van de tekst (sha256): ${esc(lijst.find((t) => t.vingerafdruk)?.vingerafdruk ?? 'nog niet getekend')}</small></p>`);
+      <p><small>Elektronisch ondertekend via Portiek. Vingerafdruk van de tekst (sha256): ${esc(lijst.find((t) => t.vingerafdruk)?.vingerafdruk ?? 'nog niet getekend')}</small></p>`);
     w.document.close(); w.focus(); w.print(); }; });
 };
 

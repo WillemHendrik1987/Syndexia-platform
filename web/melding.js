@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - schademeldingen via een QR-code per gebouw.
+// Portiek - schademeldingen via een QR-code per gebouw.
 //
 // OPENBAAR (zonder login)
 //   #/meld/<code>      het meldformulier dat een bewoner opent door de QR-code te scannen

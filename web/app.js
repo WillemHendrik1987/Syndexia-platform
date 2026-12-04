@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - de kern: aanmelden, navigatie en de leesschermen. Geen bouwstap.
+// Portiek - de kern: aanmelden, navigatie en de leesschermen. Geen bouwstap.
 //
 // Hoe het werkt: de browser praat rechtstreeks met Supabase. De sleutel
 // hieronder is de publieke sleutel; die mag zichtbaar zijn, want ze geeft op
@@ -45,6 +45,7 @@ function schermLogin(modus = 'in') {
   document.getElementById('wie').innerHTML = '';
   if (modus === 'vergeten') return schermVergeten();
   toon(`<div class="kaart" style="max-width:420px;margin:30px auto">
+    <div class="loginmerk">${MERK_LOGO}<div><b>${MERK}</b><span>beheer van mede-eigendom</span></div></div>
     <h2>${modus === 'in' ? 'Aanmelden' : 'Account maken'}</h2>
     ${modus === 'nieuw' ? '<p class="klein">Eigenaar? Gebruik het e-mailadres dat uw syndicus van u kent. U ziet dan alleen de gegevens van uw eigen kavel.</p>' : ''}
     <p class="klein">${modus === 'in' ? 'Meld je aan met je e-mailadres en wachtwoord.' : 'Kies zelf een wachtwoord (minstens 8 tekens). Je krijgt een mail om je adres te bevestigen.'}</p>
@@ -162,11 +163,12 @@ async function schermVandaag() {
       ${nZonder ? `<div><b>${nZonder}</b><span class="pil fout">kost zonder verdeling</span></div>` : ''}</div></a>`;
   };
   const uur = new Date().getHours(), groet = uur < 12 ? 'Goeiemorgen' : uur < 18 ? 'Goeiemiddag' : 'Goeienavond';
-  toon(`<div class="groet"><h2>${groet}</h2><p>${esc(S.kantoor.naam)} beheert ${vmes.length} ${vmes.length === 1 ? 'gebouw' : 'gebouwen'}.</p></div>
+  toon(`${seizoenKop(groet, `${esc(S.kantoor.naam)} beheert ${vmes.length} ${vmes.length === 1 ? 'gebouw' : 'gebouwen'}.`)}
     <div class="acties">${UIT.vandaag.filter((h) => h.startsWith('<p')).join('')}</div>
     <div class="blokken">${UIT.vandaag.filter((h) => h && !h.startsWith('<p')).join('')}</div>
     <div class="vmes">${vmes.map(kaart).join('')}</div>${vmes.length ? '' : '<div class="kaart"><p class="leeg">Nog geen gebouw. Begin met "Nieuwe VME" of neem een gebouw over van een vorige syndicus.</p></div>'}`);
   (UIT.naVandaag ?? []).forEach((f) => f());   // extra blokken op het startscherm, bv. de open taken
+  sfeerBijStart();   // één keer per sessie dwarrelt het seizoen over het scherm
 }
 
 // ---- gegevens van één VME -------------------------------------------------------

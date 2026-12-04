@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - documenten per VME.
+// Portiek - documenten per VME.
 //
 // Het bestand gaat naar de bestandsopslag van Supabase (bucket "documenten",
 // niet publiek), onder <kantoor>/<VME>/<willekeurige naam>. De tabel "document"

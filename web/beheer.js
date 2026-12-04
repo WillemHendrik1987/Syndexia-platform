@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - uitbreiding "werken": alles wat gegevens aanmaakt of wijzigt.
+// Portiek - uitbreiding "werken": alles wat gegevens aanmaakt of wijzigt.
 //
 // Dit bestand hangt zichzelf in app.js via het object UIT: extra tabbladen per VME
 // (Bank, Beheer, Boekjaar), extra pagina's (nieuwe VME, leveranciers) en extra knoppen

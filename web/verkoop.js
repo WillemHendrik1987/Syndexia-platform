@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - verkoopdossier (inlichtingen art. 3.94 Burgerlijk Wetboek).
+// Portiek - verkoopdossier (inlichtingen art. 3.94 Burgerlijk Wetboek).
 //
 // Bij de verkoop van een kavel vraagt de notaris of makelaar een vaste lijst inlichtingen
 // op. Eén knop stelt die brief samen uit wat in het platform zit: kapitalen uit de balans,

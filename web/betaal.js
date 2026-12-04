@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - leveranciers betalen met een SEPA-bestand (in het tabblad Bank).
+// Portiek - leveranciers betalen met een SEPA-bestand (in het tabblad Bank).
 //
 // Toont wat de VME nog aan leveranciers moet, laat je kiezen wat je betaalt en maakt daar een
 // SEPA-bestand van (sepa.mjs). Dat bestand laad je op in het bankprogramma van de VME en je

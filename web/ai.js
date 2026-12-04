@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - AI-boekhouder.
+// Portiek - AI-boekhouder.
 //
 // Je geeft een opdracht in gewone taal en/of een factuur (pdf of foto). De vraag
 // gaat naar de Edge Function "ai-boekhouder" op Supabase; die laat Claude het

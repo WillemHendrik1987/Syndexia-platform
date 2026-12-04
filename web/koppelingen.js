@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - koppelingen: de API en de MCP-connector.
+// Portiek - koppelingen: de API en de MCP-connector.
 //
 //   #/koppelingen   een beheerder maakt hier API-sleutels aan en trekt ze in, en vindt de adressen
 //                   waarmee een ander programma (een script, een boekhoudpakket, Claude) het

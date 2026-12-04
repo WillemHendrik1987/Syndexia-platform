@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - Syn, het assistentje.
+// Portiek - Syn, het assistentje.
 //
 // Syn zweeft rechtsonder op elk scherm van het kantoor. Sta je in een VME, dan kent hij
 // de gegevens van die VME; op de andere schermen kent hij het overzicht van het kantoor.
@@ -31,7 +31,9 @@ async function synVoerUit(v) {
   const roep = async (functie, body) => { const { data, error } = await sb.functions.invoke(functie, { body });
     if (error || data?.fout) { let uitleg = data?.fout ?? error.message; try { uitleg = (await error.context.json()).fout ?? uitleg; } catch (e) { /* geen uitleg */ } throw new Error(uitleg); } return data; };
   if (v.soort === 'mail') { const g = v.gegevens, u = await roep('gmail', { actie: 'verstuur', aan: g.aan, cc: g.cc, onderwerp: g.onderwerp, html: g.html, antwoordOp: g.antwoordOp, verstuurOp: g.verstuurOpLokaal ? new Date(g.verstuurOpLokaal).toISOString() : null }); v.klaar = u.gepland ? 'ingepland' : 'verstuurd'; }
-  else if (v.soort === 'kost') { await q(sb.rpc('boek_kost', v.gegevens)); v.klaar = 'geboekt'; if (S.vme) { try { await laadVme(S.vme.id); } catch (e) { /* het scherm ververst bij de volgende klik */ } } }
+  else if (v.soort === 'kost') { const kost = await q(sb.rpc('boek_kost', v.gegevens)); v.klaar = 'geboekt';
+    // Las Syn de factuur uit de documenten, dan hangt ze nu aan de boeking. Mislukt dat, dan blijft de boeking staan.
+    if (v.document?.id && typeof kost === 'string') { try { await q(sb.rpc('koppel_factuur', { p_document: v.document.id, p_kost: kost })); v.klaar = 'geboekt, met de factuur erbij'; } catch (e) { /* de factuur kan nog met de hand toegevoegd worden */ } } if (S.vme) { try { await laadVme(S.vme.id); } catch (e) { /* het scherm ververst bij de volgende klik */ } } }
   else { await roep('werkopdracht', { ...v.gegevens, kanaal: 'mail' }); v.klaar = 'verstuurd'; }
 }
 // Waar sta je? In een VME praat Syn over die VME, anders over het kantoor.

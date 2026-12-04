@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - algemene vergadering (aanwezigheid, quorum, stemmen, verslag)
+// Portiek - algemene vergadering (aanwezigheid, quorum, stemmen, verslag)
 // en het wijzigen of wissen van kavels en verdeelsleutels.
 //
 // Quorum, stembeperking en meerderheden worden in de databank berekend

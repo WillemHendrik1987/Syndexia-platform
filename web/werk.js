@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - dossiers, taken en de leveranciersfiche.
+// Portiek - dossiers, taken en de leveranciersfiche.
 //
 // DOSSIER   één zaak in een VME (schade, herstelling, onderhoud…). Elk dossier heeft een
 //           tijdlijn van notities (een logboek: toevoegen kan, wijzigen niet) en eigen taken.

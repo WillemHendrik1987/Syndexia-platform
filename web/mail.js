@@ -1,5 +1,5 @@
 // =============================================================================
-// Syndexia Platform - mailings.
+// Portiek - mailings.
 //
 // Vier soorten: herinneringen (voor de herinneringen uit het tabblad Boekjaar die nog
 // niet vertrokken zijn), een provisie-oproep, de uitnodiging voor een vergadering en
