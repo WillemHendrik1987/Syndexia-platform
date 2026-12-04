@@ -194,7 +194,7 @@ async function laadBoekjaar() {
   if (!S.bj) return Object.assign(S.d, { kosten: [], afrKavel: [], afrSleutel: [], perEigenaar: [], balans: [], provisies: [], levOpen: [] });
   const bj = S.bj.id;
   const [kosten, afrKavel, afrSleutel, perEigenaar, balans, provisies, levOpen] = await Promise.all([
-    q(sb.from('kost').select('id, datum, bedrag, btw_bedrag, rekening_id, verdeelsleutel_id, kavel_id, leverancier, omschrijving, dagboek, documentnummer, afrondingsverschil, document_id').eq('boekjaar_id', bj).order('datum', { ascending: false })),
+    q(sb.from('kost').select('id, datum, bedrag, btw_bedrag, rekening_id, verdeelsleutel_id, kavel_id, leverancier, omschrijving, dagboek, documentnummer, afrondingsverschil, document_id, ingevoerd_via').eq('boekjaar_id', bj).order('datum', { ascending: false })),
     q(sb.from('v_afrekening_kavel').select('kavel_id, kavelnummer, verdeelsleutel_id, sleutel_code, bedrag').eq('boekjaar_id', bj)),
     q(sb.from('v_afrekening_sleutel').select('sleutel_code, sleutel_naam, bedrag, btw_bedrag, afrondingsverschil, aantal_lijnen').eq('boekjaar_id', bj).order('sleutel_code')),
     q(sb.rpc('afrekening_per_eigenaar', { p_boekjaar: bj })),
@@ -255,7 +255,7 @@ function tabKosten() {
   const d = S.d, rek = Object.fromEntries(d.rekeningen.map((r) => [r.id, r])), sl = Object.fromEntries(d.sleutels.map((s) => [s.id, s])), kv = Object.fromEntries(d.kavels.map((k) => [k.id, k]));
   // Een rij met een factuur is aanklikbaar: de factuur opent in een nieuw tabblad. Zonder factuur staat er een knop om ze toe te voegen.
   const stuk = (k) => (k.document_id ? `<td><button type="button" class="stil" data-kf="${k.id}">Bekijken</button></td>` : `<td><button type="button" class="stil kplus" data-kplus="${k.id}">Toevoegen</button></td>`);
-  const rijen = d.kosten.map((k) => `<tr${k.document_id ? ` class="klikrij" data-kf="${k.id}" title="Factuur bekijken"` : ''}>${cel(dat(k.datum))}${cel([k.dagboek, k.documentnummer].filter(Boolean).join(' '))}${cel(`${rek[k.rekening_id]?.nummer ?? ''} ${rek[k.rekening_id]?.naam ?? ''}`)}${cel(k.leverancier)}${cel(k.omschrijving)}${cel(k.verdeelsleutel_id ? sl[k.verdeelsleutel_id]?.code : `kavel ${kv[k.kavel_id]?.kavelnummer ?? ''}`)}${celN(k.bedrag)}${celN(k.btw_bedrag)}${stuk(k)}</tr>`);
+  const rijen = d.kosten.map((k) => `<tr${k.document_id ? ` class="klikrij" data-kf="${k.id}" title="Factuur bekijken"` : ''}>${cel(dat(k.datum))}${cel([k.dagboek, k.documentnummer].filter(Boolean).join(' '))}${cel(`${rek[k.rekening_id]?.nummer ?? ''} ${rek[k.rekening_id]?.naam ?? ''}`)}${cel(k.leverancier)}<td>${esc(k.omschrijving ?? '')}${k.ingevoerd_via ? ` <span class="pil warn" title="${esc(k.ingevoerd_via)}">via connector</span>` : ''}</td>${cel(k.verdeelsleutel_id ? sl[k.verdeelsleutel_id]?.code : `kavel ${kv[k.kavel_id]?.kavelnummer ?? ''}`)}${celN(k.bedrag)}${celN(k.btw_bedrag)}${stuk(k)}</tr>`);
   const voet = `<tr class="tot"><td colspan="6">${d.kosten.length} lijnen</td>${celN(som(d.kosten, (k) => k.bedrag))}${celN(som(d.kosten, (k) => k.btw_bedrag))}<td></td></tr>`;
   const formulier = !S.bj ? '' : S.bj.afgesloten ? '<p class="leeg">Dit boekjaar is afgesloten; er kan niet meer in geboekt worden.</p>' : `<details class="kaart"><summary><b>Aankoopfactuur boeken</b></summary>
     <p class="klein">Boekt de factuur op de leverancier (440000) en verdeelt elke lijn meteen over de kavels. Een geboekte factuur kan niet meer gewijzigd of gewist worden. Rappels en aanmaningen horen hier niet.</p>
