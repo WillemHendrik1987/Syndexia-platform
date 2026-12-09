@@ -43,7 +43,14 @@ const synPlek = () => (location.hash.startsWith('#/vme/') && S.vme ? { sleutel: 
 async function synVraag(extra, gesprek, tekst, stap = () => {}) {
   const { data: { session } } = await sb.auth.getSession();
   let data = null, r;
-  try { r = await fetch(`${SB_URL}/functions/v1/ai-assistent?stroom=1`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token ?? SB_KEY}` }, body: JSON.stringify({ ...extra, vraag: tekst, geschiedenis: gesprek }) }); }
+  // De kennisbank: de best passende regels (vakkennis en eigen werkwijze van het kantoor) gaan mee als naslag, als een
+  // extra beurt in het gesprek. Niet in het portaal van een eigenaar: daar leest Syn alleen de eigen gegevens.
+  const naslag = !extra?.portaal && typeof kennisVoorSyn === 'function' ? await kennisVoorSyn(tekst) : null;
+  // In een gebouw, bij een vraag over de boekhouding: de uitkomst van de twintig vaste controles gaat ook mee.
+  const controle = !extra?.portaal && extra?.vme_id && typeof controleVoorSyn === 'function' && /boek|factu|kost|balans|bank|afsluit|afreken|provisie|controle|klopt|vergeten|rappel|betaal|achterstal|leverancier|reserve/i.test(tekst) ? await controleVoorSyn(extra.vme_id) : null;
+  const mee = [naslag?.tekst, controle].filter(Boolean).join('\n\n').slice(0, 3900);
+  const metNaslag = mee ? [...(gesprek ?? []).slice(-6), { role: 'user', content: mee }, { role: 'assistant', content: 'Genoteerd. Ik gebruik deze naslag waar ze past en noem de bron.' }] : gesprek;
+  try { r = await fetch(`${SB_URL}/functions/v1/ai-assistent?stroom=1`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token ?? SB_KEY}` }, body: JSON.stringify({ ...extra, vraag: tekst, geschiedenis: metNaslag }) }); }
   catch (e) { throw new Error('Syn is niet bereikbaar. Kijk je verbinding na en probeer opnieuw.'); }
   if ((r.headers.get('content-type') ?? '').includes('ndjson') && r.body) {
     const lezer = r.body.getReader(), dec = new TextDecoder(); let rest = '';
