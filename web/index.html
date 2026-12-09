@@ -80,6 +80,20 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tr.tot td{font-weight:600;border-top:2px solid var(--t)}
 .pil{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500;background:var(--bl);color:var(--bd)}
 .pil.ok{background:#E2F3EA;color:var(--ok)}.pil.fout{background:#FBE7E5;color:var(--fout)}.pil.warn{background:var(--koperl);color:var(--warn)}
+/* Gebouwradar: meters, factorbalken, acties en jaarkalender */
+.apkaart{display:flex;justify-content:space-between;gap:16px;align-items:center}.apkaart.aan{border-left:6px solid var(--ok)}
+.apknop{flex:none;width:58px;height:32px;border-radius:99px;border:0;background:var(--l);padding:3px;cursor:pointer;transition:background .15s}.apknop i{display:block;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.apknop[aria-checked=true]{background:var(--ok)}.apknop[aria-checked=true] i{transform:translateX(26px)}.apknop:focus-visible{outline:3px solid var(--koper);outline-offset:2px}
+.rdtop{display:flex;gap:22px;flex-wrap:wrap;align-items:center}.rdmeter{display:flex;gap:12px;align-items:center}.rdmeter svg{width:92px;height:92px;flex:none}
+.rddek{flex:1 1 220px;min-width:0}.rdbalk{height:8px;background:var(--l);border-radius:99px;overflow:hidden;margin:6px 0}.rdbalk i{display:block;height:100%;background:var(--b);border-radius:99px}
+.rdtwee{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.rdtwee .kaart{margin:0 0 14px}
+.rdfactor{padding:8px 0;border-top:1px solid var(--l)}.rdfactor:first-of-type{border-top:0}.rdfactor p{margin:2px 0 0}.rdkop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.rdkop b{white-space:nowrap}
+.rdfactor.onbekend .rdbalk i{background:repeating-linear-gradient(45deg,var(--g),var(--g) 4px,var(--l) 4px,var(--l) 8px)}.rdbron{display:inline-block;padding:0 7px;border-radius:99px;background:var(--bg);font-size:12px}
+.rdactie{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--l)}.rdactie>div:first-child{flex:1 1 260px;min-width:0}.rdactie p{margin:4px 0 0}.rdactier{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.rdjaar{display:inline-flex;gap:3px}.rdjaar i{width:9px;height:9px;border-radius:50%;background:var(--l)}.rdjaar i.aan{background:var(--b)}
+.rdweer{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 8px}.rdweer div{display:flex;flex-direction:column;padding:8px 14px;border:1px solid var(--l);border-radius:10px;min-width:78px}
+.rdmini{display:flex;gap:8px;align-items:center;min-width:110px}.rdmini .rdbalk{flex:1}.rdkal th,.rdkal td{text-align:center;padding:6px 4px}.rdkal td:first-child,.rdkal th:first-child{text-align:left}
+.rdstip{display:inline-block;min-width:22px;padding:2px 0;border-radius:99px;background:var(--bl);color:var(--bd);font-size:12px;font-weight:600}.rdstip.hoog{background:#FBE7E5;color:var(--fout)}
 .melding{padding:11px 14px;border-radius:10px;margin:0 0 14px;background:var(--bl);border-left:4px solid var(--b)}
 .melding.fout{background:#FBE7E5;color:var(--fout);border-color:var(--fout)}.melding.ok{background:#E2F3EA;color:var(--ok);border-color:var(--ok)}
 .leeg{color:var(--g);padding:14px 0}
@@ -435,33 +449,36 @@ window.UIT = { tabs: [], fn: {}, bind: {}, routes: {}, vandaag: [] };
 import { leesCoda, alsBedrag, geldigeOgm } from './coda.mjs';
 window.leesCoda = leesCoda; window.codaBedrag = alsBedrag; window.geldigeOgm = geldigeOgm;
 </script>
-<script src="beheer.js?v=0.50"></script>
-<script src="meer.js?v=0.50"></script>
-<script src="peppol.js?v=0.50"></script>
-<script src="docs.js?v=0.50"></script>
-<script src="ai.js?v=0.50"></script>
-<script src="mail.js?v=0.50"></script>
-<script src="portaal.js?v=0.50"></script>
-<script src="qr.js?v=0.50"></script>
-<script src="werk.js?v=0.50"></script>
-<script src="melding.js?v=0.50"></script>
-<script src="verkoop.js?v=0.50"></script>
-<script src="assistent.js?v=0.50"></script>
-<script src="migratie.js?v=0.50"></script>
-<script src="mailbox.js?v=0.50"></script>
-<script src="gmail.js?v=0.50"></script>
-<script src="attesten.js?v=0.50"></script>
-<script src="betaal.js?v=0.50"></script>
-<script src="teken.js?v=0.50"></script>
-<script src="sleutels.js?v=0.50"></script>
-<script src="mapkoppeling.js?v=0.50"></script>
-<script src="koppelingen.js?v=0.50"></script>
-<script src="gsm.js?v=0.50"></script>
-<script src="seizoen.js?v=0.50"></script>
-<script src="rondgang.js?v=0.50"></script>
-<script src="team.js?v=0.50"></script>
-<script src="tweestap.js?v=0.50"></script>
-<script src="zoek.js?v=0.50"></script>
-<script src="app.js?v=0.50"></script>
+<script src="beheer.js?v=0.51"></script>
+<script src="meer.js?v=0.51"></script>
+<script src="peppol.js?v=0.51"></script>
+<script src="docs.js?v=0.51"></script>
+<script src="ai.js?v=0.51"></script>
+<script src="mail.js?v=0.51"></script>
+<script src="portaal.js?v=0.51"></script>
+<script src="qr.js?v=0.51"></script>
+<script src="werk.js?v=0.51"></script>
+<script src="melding.js?v=0.51"></script>
+<script src="verkoop.js?v=0.51"></script>
+<script src="assistent.js?v=0.51"></script>
+<script src="migratie.js?v=0.51"></script>
+<script src="mailbox.js?v=0.51"></script>
+<script src="gmail.js?v=0.51"></script>
+<script src="attesten.js?v=0.51"></script>
+<script src="radar-kern.js?v=0.51"></script>
+<script src="autopiloot.js?v=0.51"></script>
+<script src="gebouwradar.js?v=0.51"></script>
+<script src="betaal.js?v=0.51"></script>
+<script src="teken.js?v=0.51"></script>
+<script src="sleutels.js?v=0.51"></script>
+<script src="mapkoppeling.js?v=0.51"></script>
+<script src="koppelingen.js?v=0.51"></script>
+<script src="gsm.js?v=0.51"></script>
+<script src="seizoen.js?v=0.51"></script>
+<script src="rondgang.js?v=0.51"></script>
+<script src="team.js?v=0.51"></script>
+<script src="tweestap.js?v=0.51"></script>
+<script src="zoek.js?v=0.51"></script>
+<script src="app.js?v=0.51"></script>
 </body>
 </html>
