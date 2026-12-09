@@ -121,7 +121,7 @@ UIT.fn.radar = () => '<div id="tabinhoud"><p class="leeg">De radar draait…</p>
 UIT.bind.radar = async () => {
   const doel = document.getElementById('tabinhoud'), opnieuw = () => schermVme(); let g, zelf = false;
   try {
-    [g] = await radarLaad(S.vme.id); zelf = await autopilootAan();
+    [g] = await radarLaad(S.vme.id); zelf = await autopilootAan('radar');
     if (zelf) {
       if (await radarVerversGeo(g)) [g] = await radarLaad(S.vme.id);
       const nieuw = await radarMaakTaken([g]); if (nieuw) S.radarTaken = `${nieuw} nieuwe taak/taken klaargezet door de Gebouwradar.`;
@@ -134,7 +134,7 @@ UIT.bind.radar = async () => {
     <div class="kaart"><div class="rdtop">${radarMeter('Dakgoten en dakafvoer', r.dakgoot)}${radarMeter('Afvoeren en riolering', r.afvoer)}<div class="rddek"><b>${r.dekking}%</b> van de gegevens is bekend<div class="rdbalk"><i style="width:${r.dekking}%"></i></div><p class="klein">${r.dekking < 40 ? 'Te weinig gegevens: een lage score is hier geen geruststelling. Vul de gebouwfiche hieronder aan.' : 'Hoe meer bekend is, hoe scherper de score. Onbekende punten tellen licht mee.'}</p></div></div>
       ${geo.ligging?.waarschuwing ? `<p class="melding fout">${esc(geo.ligging.waarschuwing)}</p>` : ''}${geo.ligging?.status === 'onbekend' ? `<p class="melding fout">Publieke gegevens: ${esc(geo.ligging.reden)}</p>` : ''}
       <div id="rdweer">${lig ? '<p class="klein">Weersverwachting laden…</p>' : ''}</div></div>
-    <div class="kaart"><h3 style="margin-top:0">Wat te doen</h3><p class="klein">${zelf ? 'De autopiloot staat aan: acties die binnen 45 dagen vallen zet Syn zelf als taak klaar.' : 'De autopiloot staat uit: Syn zet niets klaar. Klik op "Zet als taak" bij wat je wil laten opvolgen.'} De bolletjes tonen de maanden waarin de actie terugkomt.</p>
+    <div class="kaart"><h3 style="margin-top:0">Wat te doen</h3><p class="klein">${zelf ? 'De autopiloot staat aan: acties die binnen 45 dagen vallen zet Syn zelf als taak klaar.' : 'De autopiloot staat uit voor de Gebouwradar: Syn zet niets klaar. Klik op "Zet als taak" bij wat je wil laten opvolgen.'} De bolletjes tonen de maanden waarin de actie terugkomt.</p>
       ${r.acties.map((a) => { const sleutel = radarTaakSleutel(g, a), taak = g.taken.find((t) => t.automatisch === sleutel); return `<div class="rdactie"><div><b>${esc(a.titel)}</b> <span class="pil ${{ hoog: 'fout', middel: 'warn' }[a.prioriteit] ?? ''}">${esc(a.prioriteit)}</span><br><span class="klein">${esc(a.uitvoerder)} · ${esc(a.frequentie)}${a.eerstvolgende ? ` · eerstvolgende ${esc(dat(a.eerstvolgende))}` : ''}</span><p class="klein">${esc(a.waarom)}</p></div><div class="rdactier">${a.weergestuurd ? '' : radarMaanden(a)}${a.weergestuurd ? '' : taak ? `<span class="pil ok">${taak.klaar_op ? 'taak afgewerkt' : 'taak staat klaar'}</span>` : `<button type="button" class="stil" data-rdtaak="${esc(sleutel)}">Zet als taak</button>`}</div></div>`; }).join('')}</div>
     <div class="rdtwee"><div class="kaart"><h3 style="margin-top:0">Waarom deze score: dakgoten</h3>${radarFactoren(r.dakgoot)}</div><div class="kaart"><h3 style="margin-top:0">Waarom deze score: afvoeren</h3>${radarFactoren(r.afvoer)}</div></div>
     <div class="kaart"><h3 style="margin-top:0">Wat Portiek zelf al weet</h3>${g.interventies.length || g.agendapunt ? `<ul>${g.interventies.map((i) => `<li><b>${esc(dat(i.datum))}</b> · ${esc({ gootreiniging: 'gootreiniging', ontstopping: 'ontstopping', rioolinspectie: 'camera-inspectie', vetafscheider: 'vetafscheider', dakherstelling: 'dakherstelling', snoeiwerken: 'snoeiwerken', melding_dak: 'melding dak', melding_afvoer: 'melding afvoer' }[i.soort])} <span class="klein">${esc(i.tekst)} (${i.bron === 'kost' ? 'geboekte kost' : 'dossier'})</span></li>`).join('')}${g.agendapunt ? `<li>Open agendapunt: ${esc(g.agendapunt)}</li>` : ''}</ul>` : '<p class="leeg">Nog niets gevonden in de kosten, dossiers of agendapunten van dit gebouw. Zodra er een gootreiniging, ontstopping, camera-inspectie of schademelding in Portiek staat, telt die vanzelf mee.</p>'}</div>
@@ -164,7 +164,7 @@ UIT.routes.radar = async () => {
   let lijst;
   try {
     lijst = await radarLaad();
-    if (await autopilootAan()) {
+    if (await autopilootAan('radar')) {
       let bij = false; for (const g of lijst) { try { if (await radarVerversGeo(g)) bij = true; } catch (e) { /* één gebouw dat hapert houdt de rest niet tegen */ } }
       if (bij) lijst = await radarLaad();
       const nieuw = await radarMaakTaken(lijst); if (nieuw) S.bericht = { soort: 'ok', tekst: `De Gebouwradar heeft ${nieuw} taak/taken klaargezet.` };
