@@ -67,7 +67,7 @@ UIT.bind.dossiers = async () => {
   let dossiers, notities = [], taken, leden, mails = [], fotos = [];
   try {
     [dossiers, taken, leden] = await Promise.all([
-      q(sb.from('dossier').select('id, nummer, titel, soort, status, omschrijving, kavel_id, leverancier_id, geopend_op, afgesloten_op, bron, categorie, dringend, melder_naam, melder_contact, melder_plaats, ai_samenvatting, gevraagd_aan, aanvaard_op').eq('vme_id', v.id).order('nummer', { ascending: false })),
+      q(sb.from('dossier').select('id, nummer, titel, soort, status, omschrijving, kavel_id, leverancier_id, geopend_op, afgesloten_op, bron, categorie, offerte_nodig, dringend, melder_naam, melder_contact, melder_plaats, ai_samenvatting, gevraagd_aan, aanvaard_op').eq('vme_id', v.id).order('nummer', { ascending: false })),
       q(sb.from('taak').select('id, dossier_id, titel, omschrijving, vervaldatum, toegewezen_aan, klaar_op').eq('vme_id', v.id).order('vervaldatum')),
       werkLeden(),
     ]);
@@ -97,6 +97,7 @@ UIT.bind.dossiers = async () => {
         ${mails.some((m) => m.dossier_id === x.id) ? `<div class="dmails"><b>Mails</b>${mails.filter((m) => m.dossier_id === x.id).map((m) => `<p><a href="#/mailbox/mail/${esc(m.gmail_id)}">${esc(m.onderwerp || '(geen onderwerp)')}</a> <span class="klein">${esc((/^\s*"?([^"<]*?)"?\s*</.exec(m.van ?? '')?.[1] || m.van || '').trim())}${m.datum ? ` · ${dat(m.datum)}` : ''}</span> <button type="button" class="stil" data-maillos="${m.id}" title="Dit gesprek van het dossier ontkoppelen">Ontkoppelen</button></p>`).join('')}</div>` : ''}
         <form class="fds" data-id="${x.id}"><div class="rij">${veld('Status', kies('status', werkOpties(DOSSIER_STATUS, x.status)))}${veld('Soort', kies('soort', werkOpties(DOSSIER_SOORT, x.soort)))}${veld('Kavel', kies('kavel', werkOpties(kavelOpt, x.kavel_id, 'gemene delen')))}${veld('Leverancier', kies('lev', werkOpties(levOpt, x.leverancier_id, 'nog geen')))}</div>
           <p><button class="stil">Wijziging opslaan</button></p></form>
+        ${x.status === 'afgesloten' ? '' : `<form class="foff rij" data-id="${x.id}" style="align-items:end"><div style="flex:1 1 200px"><label>Categorie (wie komt in aanmerking)</label><input name="categorie" maxlength="60" value="${esc(x.categorie ?? '')}" placeholder="bv. Loodgieter"></div><label class="apsoort" style="flex:2 1 240px"><input type="checkbox" name="offerte"${x.offerte_nodig ? ' checked' : ''}> <span><b>Offerte nodig</b><br><span class="klein">staat de autopiloot aan met "Offertes aanvragen", dan vraagt Syn een prijs aan hoogstens drie leveranciers van deze categorie</span></span></label><div style="flex:0 0 auto"><button class="stil">Opslaan</button></div></form>`}
         ${x.status === 'afgesloten' ? '' : `<details><summary style="cursor:pointer;font-weight:600">Werkopdracht sturen naar een leverancier</summary>
           <form class="fwo" data-id="${x.id}" style="margin-top:8px"><div class="rij">${veld('Leverancier', kies('lev', werkOpties(levOpt, x.gevraagd_aan ?? x.leverancier_id, 'kies')), '2 1 220px')}</div>
             <label>Opdracht</label><textarea name="bericht" rows="3" required maxlength="3000" placeholder="Wat moet er gebeuren? Het adres van het gebouw en de link om aan te nemen komen er vanzelf bij." style="width:100%;padding:9px 10px;border:1px solid var(--l);border-radius:8px;font:inherit"></textarea>
@@ -131,6 +132,7 @@ UIT.bind.dossiers = async () => {
     const [nieuw] = await q(sb.from('dossier').insert({ kantoor_id: S.kantoor.id, vme_id: v.id, titel: f.titel.value.trim(), soort: f.soort.value, kavel_id: ofNull(f.kavel.value), leverancier_id: ofNull(f.lev.value), omschrijving: ofNull(f.omschrijving.value) }).select('id, nummer'));
     S.dossierOpen = nieuw.id; S.bericht = { soort: 'ok', tekst: `Dossier #${nieuw.nummer} geopend.` };
   });
+  stuur('form.foff', async (f) => { await q(sb.from('dossier').update({ categorie: f.categorie.value.trim() || null, offerte_nodig: f.offerte.checked }).eq('id', f.dataset.id)); S.bericht = { soort: 'ok', tekst: f.offerte.checked ? 'Genoteerd: voor dit dossier is een offerte nodig.' : 'Dossier bijgewerkt.' }; });
   stuur('form.fds', async (f) => { await q(sb.from('dossier').update({ status: f.status.value, soort: f.soort.value, kavel_id: ofNull(f.kavel.value), leverancier_id: ofNull(f.lev.value) }).eq('id', f.dataset.id)); S.bericht = { soort: 'ok', tekst: 'Dossier bijgewerkt.' }; });
   stuur('form.fdt', async (f) => { await q(sb.from('taak').insert({ kantoor_id: S.kantoor.id, dossier_id: f.dataset.id, titel: f.titel.value.trim(), vervaldatum: ofNull(f.verval.value), toegewezen_aan: ofNull(f.wie.value) })); });
   stuur('form.fdo', async (f) => { await q(sb.from('dossier_notitie').insert({ kantoor_id: S.kantoor.id, dossier_id: f.dataset.id, tekst: f.tekst.value.trim() })); });
