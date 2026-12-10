@@ -49,7 +49,10 @@ async function synVraag(extra, gesprek, tekst, stap = () => {}) {
   // In een gebouw, bij een vraag over de boekhouding: de uitkomst van de twintig vaste controles gaat ook mee.
   const controle = !extra?.portaal && extra?.vme_id && typeof controleVoorSyn === 'function' && /boek|factu|kost|balans|bank|afsluit|afreken|provisie|controle|klopt|vergeten|rappel|betaal|achterstal|leverancier|reserve/i.test(tekst) ? await controleVoorSyn(extra.vme_id) : null;
   const mee = [naslag?.tekst, controle].filter(Boolean).join('\n\n').slice(0, 3900);
-  const metNaslag = mee ? [...(gesprek ?? []).slice(-6), { role: 'user', content: mee }, { role: 'assistant', content: 'Genoteerd. Ik gebruik deze naslag waar ze past en noem de bron.' }] : gesprek;
+  // In een gebouw: de best passende stukken uit de GELEZEN documenten (het leesgeheugen) gaan mee, als een eigen beurt.
+  const inhoud = !extra?.portaal && extra?.vme_id && typeof inhoudVoorSyn === 'function' ? await inhoudVoorSyn(extra.vme_id, tekst) : null;
+  const beurten = [mee, inhoud].filter(Boolean).flatMap((t) => [{ role: 'user', content: t }, { role: 'assistant', content: 'Genoteerd. Ik gebruik deze naslag waar ze past en noem de bron.' }]);
+  const metNaslag = beurten.length ? [...(gesprek ?? []).slice(-(8 - beurten.length)), ...beurten] : gesprek;
   try { r = await fetch(`${SB_URL}/functions/v1/ai-assistent?stroom=1`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token ?? SB_KEY}` }, body: JSON.stringify({ ...extra, vraag: tekst, geschiedenis: metNaslag }) }); }
   catch (e) { throw new Error('Syn is niet bereikbaar. Kijk je verbinding na en probeer opnieuw.'); }
   if ((r.headers.get('content-type') ?? '').includes('ndjson') && r.body) {
