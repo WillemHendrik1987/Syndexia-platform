@@ -4,11 +4,14 @@
 // Syn kende van een document alleen de naam. Hier wordt elk document één keer gelezen: de tekst komt uit het bestand
 // zelf (pdf met tekstlaag, Word, Excel, tekst) en alleen een scan of foto gaat als beeld naar de AI. Per document
 // bewaart Portiek de tekst en een fiche (soort, datum, partijen, bedragen, beslissingen, vervaldata).
-//   - "Alles lezen" leest in porties van drie tot er niets meer te lezen is: er is geen maximum.
+//   - "Alles lezen" leest in porties tot er niets meer te lezen is: er is geen maximum. Een grote scan gaat in stukken
+//     van vijf pagina's; oude Word- en Excelbestanden, Outlook-mails en zip-bestanden worden uitgepakt en gelezen.
+//   - "Op de achtergrond blijven lezen" (alleen een beheerder, standaard uit): de planner leest dan om de twee minuten
+//     verder, ook nieuwe documenten, zonder dat dit scherm open staat.
 //   - De teller toont hoeveel er gelezen is; wat niet leesbaar was staat eronder met de reden.
 //   - Zoeken gebeurt op de inhoud. Syn krijgt bij elke vraag in een gebouw de best passende stukken mee
 //     (inhoudVoorSyn hieronder, gebruikt in assistent.js) met de verwijzing [ref] om het hele document te openen.
-// Het lezen loopt zolang dit scherm open staat; stoppen en later verdergaan kan altijd.
+// Zonder die schakelaar loopt het lezen zolang dit scherm open staat; stoppen en later verdergaan kan altijd.
 // =============================================================================
 const lgGetal = (n) => Number(n ?? 0).toLocaleString('nl-BE');
 const lgSoort = (s) => String(s ?? '').replace(/_/g, ' ');
@@ -31,11 +34,12 @@ async function inhoudVoorSyn(vmeId, vraag) {
     await eerst();
     const v = S.vme, doel = document.getElementById('tabinhoud'); if (!doel || !document.body.contains(doel) || document.getElementById('lgkaart')) return;
     doel.insertAdjacentHTML('afterbegin', `<div class="kaart" id="lgkaart"><h3 style="margin-top:0">Leesgeheugen</h3>
-      <p class="klein">Syn kent de inhoud van een document pas als het gelezen is. De tekst komt uit het bestand zelf; alleen een scan of foto gaat als beeld naar de AI. Er is geen maximum: het lezen gaat door tot alles gelezen is, zolang dit scherm open staat.</p>
+      <p class="klein">Syn kent de inhoud van een document pas als het gelezen is. De tekst komt uit het bestand zelf; alleen een scan of foto gaat als beeld naar de AI. Er is geen maximum: het lezen gaat door tot alles gelezen is. Een grote scan wordt in stukken van vijf pagina's gelezen.</p>
       <div class="lgbalk"><div id="lgvul"></div></div><p id="lgstand" class="klein">Even tellen…</p>
       <p><button type="button" id="lgstart">Alles lezen</button> <button type="button" class="stil" id="lgstop" hidden>Stoppen</button></p><div id="lguit"></div>
+      <p class="klein"><label><input type="checkbox" id="lgachter" disabled> Op de achtergrond blijven lezen, ook nieuwe documenten, zonder dat dit scherm open staat</label> <span id="lgachteruit"></span></p>
       <form id="lgzoek"><div class="rij"><div style="flex:3 1 220px"><input name="vraag" required maxlength="300" placeholder="Zoek in de inhoud, bv. opzegtermijn lift"></div><div style="flex:0 0 auto"><button class="licht">Zoeken</button></div></div></form><div id="lgtreffers"></div>
-      <details id="lgniet" hidden><summary style="cursor:pointer;font-weight:600"></summary><div id="lgnietlijst"></div></details></div>`);
+      <details id="lgniet" hidden><summary style="cursor:pointer;font-weight:600"></summary><p><button type="button" class="stil" id="lgalle">Alle opnieuw proberen</button></p><div id="lgnietlijst"></div></details></div>`);
     const el = (id) => document.getElementById(id), leeft = () => document.body.contains(el('lgkaart')) && S.vme?.id === v.id;
     const toonStand = (s) => { if (!leeft()) return; const klaar = Number(s.gelezen) + Number(s.onleesbaar), tot = Number(s.totaal);
       el('lgvul').style.width = `${tot ? Math.round((klaar / tot) * 100) : 0}%`;
@@ -56,11 +60,22 @@ async function inhoudVoorSyn(vmeId, vraag) {
         let d; try { d = await roep({ vme_id: v.id }); mis = 0; }
         catch (e) { if (e.stand) toonStand(e.stand); mis += 1; if (mis < 3 && !/AI-dienst|API-sleutel|aangemeld/i.test(e.message)) { await new Promise((ok) => setTimeout(ok, 4000)); continue; } if (leeft()) el('lguit').innerHTML = `<p class="melding fout">${esc(e.message)} Wat al gelezen is blijft bewaard; klik later op "Verder lezen".</p>`; break; }
         if (!leeft()) return; if (d.stand) toonStand(d.stand);
-        el('lguit').innerHTML = `<p class="klein">Laatst gelezen: ${d.lijst.map((l) => `${esc(l.naam)}${l.status === 'gelezen' ? '' : ' (niet leesbaar)'}`).join(', ') || '-'}</p>`;
+        el('lguit').innerHTML = `<p class="klein">Laatst gelezen: ${d.lijst.map((l) => `${esc(l.naam)}${l.status === 'gelezen' ? '' : l.status === 'bezig' ? ` (grote scan: pagina ${l.pagina_tot} van ${l.paginas})` : ' (niet leesbaar)'}`).join(', ') || '-'}</p>`;
         if (!Number(d.resterend)) { el('lguit').innerHTML = '<p class="melding ok">Alles is gelezen. Syn zoekt nu in de inhoud van alle documenten van dit gebouw.</p>'; break; }
       }
       bezig = false; if (!leeft()) return; if (stop) el('lguit').innerHTML = '<p class="klein">Gestopt. Wat gelezen is blijft bewaard.</p>'; el('lgstop').hidden = true; try { toonStand(await lgStand(v.id)); } catch (e) { /* de stand blijft staan */ } toonNiet();
     };
+    el('lgalle').onclick = async () => { el('lgalle').disabled = true; el('lguit').innerHTML = '<p class="klein">Alles wat niet leesbaar was gaat terug in de wachtrij…</p>';
+      try { const d = await roep({ vme_id: v.id, opnieuw: 'alle' }); if (d.stand) toonStand(d.stand); } catch (e) { if (leeft()) el('lguit').innerHTML = `<p class="melding fout">${esc(e.message)}</p>`; el('lgalle').disabled = false; return; }
+      if (!leeft()) return; el('lgalle').disabled = false; await toonNiet(); const s = await lgStand(v.id); toonStand(s); if (Number(s.te_lezen)) el('lgstart').click(); else el('lguit').innerHTML = ''; };
+    // De schakelaar voor lezen op de achtergrond: alleen een beheerder zet hem om; hij staat uit tot hij aangevinkt is.
+    (async () => { try {
+      const [op, leden] = await Promise.all([q(sb.from('leesopdracht').select('aan, laatste_ronde, laatste_fout').eq('vme_id', v.id)), q(sb.from('kantoor_lid').select('rol').eq('user_id', S.sessie.user.id).eq('kantoor_id', v.kantoor_id ?? S.kantoor.id))]);
+      if (!leeft()) return; const baas = leden.some((l) => l.rol === 'beheerder'), o = op[0] ?? null, vak = el('lgachter'), uit = el('lgachteruit');
+      const toon = (r) => { uit.innerHTML = !baas ? '(alleen een beheerder kan dit aan- of uitzetten)' : r?.aan ? (r.laatste_fout ? `<span class="pil fout">gestopt</span> ${esc(r.laatste_fout)} De planner probeert het na een uur opnieuw.` : `<span class="pil ok">aan</span>${r.laatste_ronde ? ` laatste ronde ${esc(new Date(r.laatste_ronde).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' }))}` : ' de eerste ronde start binnen twee minuten'}`) : ''; };
+      let bestaat = !!o; vak.checked = !!o?.aan; vak.disabled = !baas; toon(o);
+      vak.onchange = async () => { vak.disabled = true; try { if (bestaat) await q(sb.from('leesopdracht').update({ aan: vak.checked, laatste_fout: null }).eq('vme_id', v.id)); else { await q(sb.from('leesopdracht').insert({ vme_id: v.id, kantoor_id: v.kantoor_id ?? S.kantoor.id, aan: vak.checked })); bestaat = true; } toon({ aan: vak.checked }); } catch (e) { vak.checked = !vak.checked; uit.innerHTML = `<span class="pil fout">niet bewaard</span> ${esc(e.message)}`; } vak.disabled = false; };
+    } catch (e) { /* de schakelaar blijft uit en grijs */ } })();
     el('lgzoek').onsubmit = async (ev) => { ev.preventDefault(); const vraag = new FormData(ev.target).get('vraag'), uit = el('lgtreffers'); uit.innerHTML = '<p class="klein">Zoeken…</p>';
       try { const rijen = await q(sb.rpc('zoek_inhoud', { p_vme: v.id, p_vraag: vraag, p_max: 8 })); if (!leeft()) return;
         uit.innerHTML = rijen.length ? rijen.map((r) => `<div class="lgtreffer"><b>${esc(r.titel || r.naam)}</b> <span class="pil">${esc(lgSoort(r.soort) || 'document')}</span>${r.datum ? ` <span class="klein">${esc(dat(r.datum))}</span>` : ''}

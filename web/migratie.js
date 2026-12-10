@@ -82,7 +82,7 @@ UIT.bind.overdracht = () => {
 
 // ---- een hele map inlezen ------------------------------------------------------------------
 const MIG_GEHEIM = /wachtwoord|paswoord|password|passwd|login|account\.txt$/i, MIG_ROMMEL = /(^|\/)(~\$|\.|desktop\.ini$|thumbs\.db$)/i;
-const MIG_LEESBAAR = /\.(pdf|docx|xlsx|xlsm|csv|txt|jpe?g|png|webp)$/i, MIG_LEES_MAX = 4.4 * 1024 * 1024, MIG_LEES_AANTAL = 80;   // zoveel uittreksels kan de bundelstap op de server aan
+const MIG_LEESBAAR = /\.(pdf|docx|xlsx|xlsm|csv|txt|jpe?g|png|webp)$/i, MIG_LEES_MAX = 4.4 * 1024 * 1024, MIG_LEES_AANTAL = 2000, MIG_GROEP = 60;   // geen echte grens meer: boven de 80 werkt de bundelstap in rondes van 60 documenten
 // Hoe waarschijnlijk is het dat een document iets zegt over kavels, eigenaars, contracten of attesten?
 const MIG_WOORDEN = [[/basisakte|statuten|splitsingsakte/i, 10], [/eigenaar|bewoner|contactlijst|adreslijst|ledenlijst/i, 9], [/quotiteit|verdeelsleutel|aandelen|duizendsten/i, 9], [/overdracht|overname/i, 8],
   [/reglement/i, 7], [/balans|afrekening|afsluiting/i, 7], [/asbest|epc|keuring|attest|postinterventie|\bpid\b/i, 6], [/verslag|notulen|algemene vergadering|(^|[^a-z])av([^a-z]|$)/i, 5], [/contract|overeenkomst|onderhoud/i, 5], [/polis|verzekering/i, 5], [/saldo|uittreksel/i, 3]];
@@ -136,7 +136,7 @@ UIT.routes.overname = async () => {
     <div id="ovdrop" class="ovdrop" tabindex="0"><b>Sleep hier de map van de VME</b><span class="klein">of</span>
       <span><label class="knop licht" for="ovmap">Map kiezen</label> <label class="knop licht" for="ovlos">Losse bestanden kiezen</label></span>
       <input type="file" id="ovmap" webkitdirectory multiple hidden><input type="file" id="ovlos" multiple hidden></div>
-    <div id="ovmapuit">${map && !d ? `<p><b>${esc(map.naam || 'Gekozen bestanden')}</b>: ${map.bestanden.length} bestanden${map.geheim ? `, ${map.geheim} met wachtwoorden of logins niet meegenomen` : ''}. ${teLezen.length} document(en) worden uitgelezen (hoogstens ${MIG_LEES_AANTAL}); alle bestanden komen daarna bij Documenten.</p>
+    <div id="ovmapuit">${map && !d ? `<p><b>${esc(map.naam || 'Gekozen bestanden')}</b>: ${map.bestanden.length} bestanden${map.geheim ? `, ${map.geheim} met wachtwoorden of logins niet meegenomen` : ''}. ${teLezen.length} document(en) worden uitgelezen (geen maximum; boven de 80 wordt het voorstel in rondes gemaakt); alle bestanden komen daarna bij Documenten.</p>
       <details${st.auto ? '' : ' open'}><summary>Welke documenten gelezen worden</summary><div class="schuif ovkies"><table><thead><tr><th>Lezen</th><th>Bestand</th><th class="n">Grootte</th></tr></thead><tbody>${map.bestanden.map((b, n) => `<tr><td><input type="checkbox" data-lees="${n}"${b.lees ? ' checked' : ''}${b.kan ? '' : ' disabled'} aria-label="${esc(b.file.name)} laten uitlezen"></td><td style="white-space:normal;overflow-wrap:anywhere">${esc(b.kort)}${b.kan ? '' : ` <span class="klein">(${MIG_LEESBAAR.test(b.file.name) ? 'te groot om te lezen' : 'dit soort bestand wordt niet gelezen'})</span>`}${b.fout ? ` <span class="pil fout">${esc(b.fout)}</span>` : b.uittreksel ? ` <span class="pil ok">${esc(b.uittreksel.soort)}</span>` : ''}</td><td class="n">${migGrootte(b.file.size)}</td></tr>`).join('')}</tbody></table></div></details>
       <p class="klein">De aangevinkte documenten gaan naar de AI-dienst (Claude van Anthropic) om gelezen te worden. Ze bevatten wellicht persoonsgegevens van eigenaars.</p>
       <p><button type="button" id="ovlees"${teLezen.length ? '' : ' disabled'}>${teLezen.length} document(en) laten uitlezen</button> <button type="button" class="stil" id="ovmapweg">Andere map kiezen</button></p><div id="ovvoortgang"></div>` : ''}</div>
@@ -192,7 +192,16 @@ UIT.routes.overname = async () => {
       const gelezen = lijst.filter((b) => b.uittreksel);
       if (!gelezen.length) { S.bericht = { soort: 'fout', tekst: `Geen enkel document kon gelezen worden. ${lijst[0]?.fout ?? ''}` }; return UIT.routes.overname(); }
       stand(`Alle documenten zijn gelezen (${gelezen.length} van ${lijst.length}). Het voorstel wordt opgemaakt…`);
-      try { const r = await migRoep({ actie: 'bundel', mapnaam: map.naam, documenten: gelezen.map((b) => ({ naam: b.file.name, pad: b.kort, uittreksel: b.uittreksel })) });
+      try { const docs = [...gelezen].sort((x, y) => x.kort.localeCompare(y.kort)).map((b) => ({ naam: b.file.name, pad: b.kort, uittreksel: b.uittreksel })); let r;
+        if (docs.length <= 80) r = await migRoep({ actie: 'bundel', mapnaam: map.naam, documenten: docs });
+        else {   // in rondes: per groep van 60 (in de volgorde van de mappen) een deelvoorstel, daarna alles samenvoegen
+          const groepen = []; for (let k = 0; k < docs.length; k += MIG_GROEP) groepen.push(docs.slice(k, k + MIG_GROEP));
+          const delen = [], rekeningen = []; let afgekapt = 0;
+          for (const [n, g] of groepen.entries()) { stand(`Voorstel opmaken: deel ${n + 1} van ${groepen.length} (${g.length} documenten). Elk deel kan enkele minuten duren.`); const d = await migRoep({ actie: 'bundel', mapnaam: map.naam, documenten: g, deel: true }); delen.push(d.deel); rekeningen.push(...(d.bankrekeningen ?? [])); if (d.afgekapt) afgekapt += 1; }
+          stand(`De ${groepen.length} delen worden samengevoegd tot één voorstel…`);
+          r = await migRoep({ actie: 'bundel', mapnaam: map.naam, deelvoorstellen: delen, bankrekeningen: rekeningen });
+          r.verslag.meldingen = [`Het voorstel is in ${groepen.length} rondes gemaakt uit ${docs.length} documenten en daarna samengevoegd.`, ...(afgekapt ? [`${afgekapt} deelvoorstel(len) waren te lang en zijn afgekapt: kijk kavels en eigenaars extra na.`] : []), ...(r.verslag.meldingen ?? [])];
+        }
         for (const k of ['kavels', 'contacten', 'relaties', 'sleutels', 'bankrekeningen']) if (!Array.isArray(r.data[k])) r.data[k] = [];
         st.data = r.data; st.verslag = r.verslag;
         if (!r.data.kavels.length) S.bericht = { soort: 'fout', tekst: 'In de gelezen documenten zijn geen kavels gevonden. Vink de basisakte of een eigenaarslijst aan en probeer opnieuw, of neem over met een lijst (csv).' };
