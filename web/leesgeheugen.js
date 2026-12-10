@@ -66,7 +66,7 @@ async function inhoudVoorSyn(vmeId, vraag) {
       bezig = false; if (!leeft()) return; if (stop) el('lguit').innerHTML = '<p class="klein">Gestopt. Wat gelezen is blijft bewaard.</p>'; el('lgstop').hidden = true; try { toonStand(await lgStand(v.id)); } catch (e) { /* de stand blijft staan */ } toonNiet();
     };
     el('lgalle').onclick = async () => { el('lgalle').disabled = true; el('lguit').innerHTML = '<p class="klein">Alles wat niet leesbaar was gaat terug in de wachtrij…</p>';
-      try { const d = await roep({ vme_id: v.id, opnieuw: 'alle' }); if (d.stand) toonStand(d.stand); } catch (e) { if (leeft()) el('lguit').innerHTML = `<p class="melding fout">${esc(e.message)}</p>`; el('lgalle').disabled = false; return; }
+      try { const d = await roep({ vme_id: v.id, opnieuw: 'alle' }); if (d.stand) toonStand(d.stand); } catch (e) { if (leeft()) { el('lguit').innerHTML = `<p class="melding fout">${esc(e.message)} De documenten staan terug in de wachtrij; klik later op "Verder lezen".</p>`; el('lgalle').disabled = false; try { toonStand(await lgStand(v.id)); } catch (f) { /* de stand blijft staan */ } toonNiet(); } return; }
       if (!leeft()) return; el('lgalle').disabled = false; await toonNiet(); const s = await lgStand(v.id); toonStand(s); if (Number(s.te_lezen)) el('lgstart').click(); else el('lguit').innerHTML = ''; };
     // De schakelaar voor lezen op de achtergrond: alleen een beheerder zet hem om; hij staat uit tot hij aangevinkt is.
     (async () => { try {
