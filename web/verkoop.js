@@ -19,10 +19,24 @@ UIT.fn.verkoop = () => `<div id="tabinhoud">${VK_STIJL}<div class="kaart"><h3 st
   <p class="klein">Stelt de inlichtingen samen die notaris of makelaar opvraagt bij de verkoop van een kavel (artikel 3.94 van het Burgerlijk Wetboek). Kijk de brief na voor je hem verstuurt: het platform toont alleen wat erin geboekt of opgeladen is.</p>
   <form id="fv"><div class="rij">${veld('Kavel', kies('kavel', S.d.kavels.map((k) => `<option value="${k.id}">${esc(k.kavelnummer)}</option>`).join('')))}${veld('Datum aanvraag', inp('datum', `type="date" required value="${new Date().toISOString().slice(0, 10)}"`))}${veld('Aanvrager (notaris of makelaar)', inp('aanvrager'), '2 1 240px')}${veld('Referentie aanvrager', inp('ref'))}</div>
     <p><label style="display:inline"><input type="checkbox" name="p1" checked style="width:auto"> §1 vóór de verkoopovereenkomst</label> &nbsp; <label style="display:inline"><input type="checkbox" name="p2" style="width:auto"> §2 bij de akte</label></p>
-    <p><button>Verkoopdossier klaarzetten</button></p></form></div><div id="vkuit"></div></div>`;
+    <p><button>Verkoopdossier klaarzetten</button></p></form><div id="vkaanvragen"></div></div><div id="vkuit"></div></div>`;
 UIT.bind.verkoop = () => {
   const v = S.vme, d = S.d, f = document.getElementById('fv'), uit = document.getElementById('vkuit');
   if (!d.kavels.length) { f.querySelector('button').disabled = true; return; }
+  // Aanvragen die al als dossier openstaan (ook die Syn uit de mailbox herkende): één klik neemt aanvrager, referentie, datum en kavel over.
+  (async () => {
+    let open = []; try { open = await q(sb.from('dossier').select('id, nummer, titel, omschrijving, geopend_op, melder_naam, melder_plaats, kavel_id').eq('vme_id', v.id).ilike('titel', 'Verkoop %').neq('status', 'afgesloten').order('nummer', { ascending: false }).limit(10)); } catch (e) { return; }
+    const vak = document.getElementById('vkaanvragen'); if (!vak || !open.length) return;
+    const kern = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    vak.innerHTML = `<h4>Openstaande aanvragen</h4>${open.map((x) => `<div class="knregel"><div class="knkop"><span><b>#${x.nummer} ${esc(x.titel)}</b><br><span class="klein">${esc(dat(x.geopend_op))}${x.melder_naam ? ` · ${esc(x.melder_naam)}` : ''}</span></span><button type="button" class="stil" data-vkneem="${esc(x.id)}">Overnemen</button></div></div>`).join('')}`;
+    vak.querySelectorAll('[data-vkneem]').forEach((k) => { k.onclick = () => {
+      const x = open.find((o) => o.id === k.dataset.vkneem), plaats = kern(x.melder_plaats || x.titel.replace(/^Verkoop/i, '').split(':')[0]);
+      const kavel = d.kavels.find((kv) => kv.id === x.kavel_id) ?? (plaats ? d.kavels.filter((kv) => kern(kv.kavelnummer) === plaats || (kern(kv.kavelnummer).length >= 2 && plaats.endsWith(kern(kv.kavelnummer)))) : []).find((_, i, alle) => alle.length === 1);
+      if (kavel) f.kavel.value = kavel.id;
+      f.datum.value = String(x.geopend_op ?? '').slice(0, 10) || f.datum.value; f.aanvrager.value = x.melder_naam ?? ''; f.ref.value = /\(ref\. ([^)]+)\)/.exec(x.omschrijving ?? '')?.[1] ?? '';
+      vak.insertAdjacentHTML('afterbegin', `<div class="melding ${kavel ? 'ok' : 'fout'}">${kavel ? `Overgenomen. Kavel ${esc(kavel.kavelnummer)} gekozen: kijk na of dat klopt.` : 'Overgenomen, maar de kavel kon niet met zekerheid herkend worden: kies ze zelf.'}</div>`); f.scrollIntoView({ block: 'start' });
+    }; });
+  })();
   f.onsubmit = async (ev) => {
     ev.preventDefault();
     if (!f.p1.checked && !f.p2.checked) { uit.innerHTML = '<div class="melding fout">Vink §1, §2 of beide aan.</div>'; return; }
