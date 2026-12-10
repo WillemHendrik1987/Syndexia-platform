@@ -49,7 +49,7 @@ UIT.bind.bank = async () => {
         <p><button type="button" id="bankpdfin">Deze bewegingen inlezen</button> <button type="button" class="stil" id="bankpdfweg">Niet inlezen</button></p>`;
       document.getElementById('bankpdfweg').onclick = () => { uit.innerHTML = ''; pdfVak.value = ''; pdfVak.disabled = false; };
       document.getElementById('bankpdfin').onclick = async (ev) => { ev.target.disabled = true;
-        try { const status = await q(sb.rpc('laad_afschrift', { p_vme: v.id, p_bron: bestand.name, p_afschrift: a })); S.bericht = { soort: 'ok', tekst: `${bestand.name}: afschrift ${status}${status === 'ingeladen' ? ` (${a.bewegingen.length} bewegingen)` : ''}.` }; }
+        try { const status = await q(sb.rpc('laad_afschrift', { p_vme: v.id, p_bron: bestand.name, p_afschrift: a })); S.bericht = { soort: String(status).startsWith('niet ingeladen') ? 'fout' : 'ok', tekst: `${bestand.name}: afschrift ${status}${status === 'ingeladen' ? ` (${a.bewegingen.length} bewegingen)` : ''}.` }; }
         catch (e) { fout(e); } schermVme(); };
     } catch (e) { uit.innerHTML = `<div class="melding fout">${esc(e.message)}</div>`; pdfVak.value = ''; pdfVak.disabled = false; }
   };

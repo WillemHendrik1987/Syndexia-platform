@@ -377,6 +377,17 @@ async function kantoorStand() {
 }
 async function facturenmapInladen(lijst) {
   const uit = document.getElementById('kkuit'), alle = [...lijst], mapVan = (b) => (b.webkitRelativePath || '').split('/').slice(0, -1).join('/').slice(0, 300);
+  // Peppol-facturen (xml) gaan niet langs de AI: de functie "aanvoer" leest ze exact en zet ze meteen gelezen in de map "Peppol".
+  const xml = alle.filter((b) => /\.xml$/i.test(b.name) && b.size > 0 && b.size <= 12000000), peppol = { nieuw: 0, al: 0, geen: 0, zonder: 0 };
+  if (xml.length) {
+    uit.innerHTML = `<p class="klein">Peppol-facturen lezen: 0 van ${xml.length}…</p>`; const { data: { session } } = await sb.auth.getSession(); let n = 0;
+    for (const b of xml) {
+      try { const r = await fetch(`${SB_URL}/functions/v1/aanvoer?soort=ubl&kantoor=${S.kantoor.id}&naam=${encodeURIComponent(b.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/xml', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token ?? ''}` }, body: b });
+        const d = await r.json().catch(() => ({})); if (!r.ok) peppol.geen += 1; else if (d.status === 'bestond al') peppol.al += 1; else { peppol.nieuw += 1; if (!d.vme_id) peppol.zonder += 1; } } catch (e) { peppol.geen += 1; }
+      uit.innerHTML = `<p class="klein">Peppol-facturen lezen: ${++n} van ${xml.length}…</p>`;
+    }
+  }
+  const peppolTekst = xml.length ? ` Peppol: ${peppol.nieuw} factuur/facturen gelezen${peppol.zonder ? ` (${peppol.zonder} zonder herkend gebouw)` : ''}${peppol.al ? `, ${peppol.al} stonden er al` : ''}${peppol.geen ? `, ${peppol.geen} geen geldige Peppol-factuur` : ''}.` : '';
   const goed = alle.filter((b) => /\.(pdf|jpe?g|png|webp)$/i.test(b.name) && b.size > 0 && b.size <= 6000000);
   uit.innerHTML = '<p class="klein">Even kijken wat er al staat…</p>';
   try {
@@ -390,7 +401,7 @@ async function facturenmapInladen(lijst) {
       const rij = await sb.from('facturenmap').insert({ kantoor_id: S.kantoor.id, map: mapVan(b), naam: b.name, pad, grootte: b.size });
       if (rij.error) { await sb.storage.from('documenten').remove([pad]); mislukt += 1; } else klaar += 1; stand(); } };
     await Promise.all([werk(), werk(), werk()]);
-    uit.innerHTML = `<p class="melding ${mislukt ? 'fout' : 'ok'}">${klaar} document(en) ingeladen${goed.length - nieuw.length ? `, ${goed.length - nieuw.length} stonden er al` : ''}${alle.length - goed.length ? `, ${alle.length - goed.length} overgeslagen (geen pdf of foto, of groter dan 6 MB)` : ''}${mislukt ? `, ${mislukt} mislukt: laad de map opnieuw in om die alsnog toe te voegen` : ''}. Klik nu op "Lezen en koppelen".</p>`;
+    uit.innerHTML = `<p class="melding ${mislukt ? 'fout' : 'ok'}">${klaar} document(en) ingeladen${goed.length - nieuw.length ? `, ${goed.length - nieuw.length} stonden er al` : ''}${alle.length - goed.length - xml.length ? `, ${alle.length - goed.length - xml.length} overgeslagen (geen pdf, foto of xml, of te groot)` : ''}${mislukt ? `, ${mislukt} mislukt: laad de map opnieuw in om die alsnog toe te voegen` : ''}.${esc(peppolTekst)} Klik nu op "Lezen en koppelen".</p>`;
   } catch (e) { uit.innerHTML = `<p class="melding fout">${esc(e.message)}</p>`; }
   kantoorStand();
 }

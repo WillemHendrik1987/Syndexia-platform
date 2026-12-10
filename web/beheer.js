@@ -199,7 +199,7 @@ UIT.bind.bank = async () => {
   doel.innerHTML = `<div class="kaart"><h3 style="margin-top:0">Bankrekeningen</h3>${tabel(['IBAN', 'Omschrijving', 'Soort'], rekeningen.map((r) => `<tr>${cel(r.iban)}${cel(r.omschrijving)}${cel(r.soort)}</tr>`))}
       <form id="fb"><div class="rij" style="margin-top:10px">${veld('IBAN', inp('iban', 'required placeholder="BE.."'), '2 1 220px')}${veld('Omschrijving', inp('oms', 'placeholder="bv. Zichtrekening"'), '2 1 220px')}${veld('Soort', kies('soort', '<option>werkkapitaal</option><option>reservekapitaal</option><option>andere</option>'))}</div><p><button>Bankrekening toevoegen</button></p></form></div>
     <div class="kaart"><h3 style="margin-top:0">CODA-bestanden inlezen</h3>
-      <p class="klein">Kies één of meer CODA-bestanden van de bank. Elk bestand wordt eerst nagerekend (oud saldo + bewegingen = nieuw saldo). Een afschrift dat al ingelezen is, wordt overgeslagen.</p>
+      <p class="klein">Kies één of meer CODA-bestanden van de bank. Overlappen twee bestanden, of begint de nummering telkens opnieuw (zoals bij Crelan), dan wordt niets dubbel ingeladen: je ziet per afschrift waarom. Elk bestand wordt eerst nagerekend (oud saldo + bewegingen = nieuw saldo). Een afschrift dat al ingelezen is, wordt overgeslagen.</p>
       <input type="file" id="coda" multiple><div id="codauit"></div></div>
     <div class="kaart"><h3 style="margin-top:0">Te boeken bewegingen (${open.length})</h3>
       ${!kanBoeken && open.length ? '<p class="leeg">Kies een open boekjaar om te boeken.</p>' : ''}
@@ -225,12 +225,12 @@ UIT.bind.bank = async () => {
             bewegingen: a.bewegingen.map((b) => ({ volgnummer: b.volgnummer, boekdatum: b.boekdatum, valutadatum: b.valutadatum, bedrag: codaBedrag(b.centen),
               naam: b.tegenpartij.naam, rekening: b.tegenpartij.rekening, bic: b.tegenpartij.bic, mededeling: [b.mededeling, ...b.info].filter(Boolean).join(' | ') || null,
               ogm: b.ogm, transactiecode: b.transactiecode, bankreferentie: b.bankreferentie || null })) } }));
-          regels.push(`<div class="melding ${status === 'ingeladen' ? 'ok' : ''}">${esc(bestand.name)}: afschrift ${a.volgnummer} ${status}${status === 'ingeladen' ? ` (${a.bewegingen.length} bewegingen)` : ''}.</div>`);
+          regels.push(`<div class="melding ${status === 'ingeladen' ? 'ok' : String(status).startsWith('niet ingeladen') ? 'fout' : ''}">${esc(bestand.name)}: afschrift ${a.volgnummer} (${esc(dat(a.datumOud))} tot ${esc(dat(a.datumNieuw))}) ${esc(status)}${status === 'ingeladen' ? ` (${a.bewegingen.length} bewegingen)` : ''}.</div>`);
         }
       } catch (e) { regels.push(`<div class="melding fout">${esc(bestand.name)}: ${esc(e.message)}</div>`); }
       uit.innerHTML = regels.join('');
     }
-    if (regels.some((r) => r.includes('ingeladen'))) uit.insertAdjacentHTML('beforeend', '<p><button id="herlaad">Bewegingen tonen</button></p>');
+    if (regels.some((r) => /\) ingeladen/.test(r))) uit.insertAdjacentHTML('beforeend', '<p><button id="herlaad">Bewegingen tonen</button></p>');
     const herlaad = document.getElementById('herlaad'); if (herlaad) herlaad.onclick = () => schermVme();
   };
 
