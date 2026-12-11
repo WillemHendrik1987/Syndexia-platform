@@ -38,7 +38,7 @@ function schermPortaal(p, metTerug = false, kijk = null) {
   const eerst = open.map((o) => o.vervaldatum).filter(Boolean).sort()[0], vandaag = new Date().toISOString().slice(0, 10), teLaat = open.some((o) => o.vervaldatum && o.vervaldatum < vandaag);
   const voornaam = ex.mij[0]?.voornaam || '', openMeld = meld.filter((m) => m.status !== 'afgesloten').length;
   const naar = (deel, tekst, klasse = 'ptlink') => `<button type="button" class="${klasse}" data-ptdeel="${deel}">${tekst}</button>`;
-  const docRij = (d) => `<li><span><b>${esc(d.naam)}</b><span class="klein">${esc(d.map)} · ${dat(d.datum)}</span></span><button type="button" class="stil" data-pdoc="${d.id}">Openen</button></li>`;
+  const docRij = (d) => `<li><span><b>${esc(d.naam)}</b>${st.nieuw?.has(d.id) ? ' <span class="pil ok ptnieuw">Nieuw</span>' : ''}<span class="klein">${esc(d.map)} · ${dat(d.datum)}</span></span><button type="button" class="stil" data-pdoc="${d.id}">Openen</button></li>`;
 
   const delen = {
     overzicht: () => `<div class="pttegels">
@@ -93,6 +93,9 @@ function schermPortaal(p, metTerug = false, kijk = null) {
   // alleen-lezen: de formulieren en het vraagvak staan er, zodat je ziet wat de eigenaar ziet, maar doen niets
   if (kijk) document.querySelectorAll('#fptv input, #fptv button, .ptchip, #fptm input, #fptm textarea, #fptm button, #fptw textarea, #fptw button').forEach((e) => { e.disabled = true; });
   // De extra gegevens (wie ben ik, mijn meldingen) komen na de eerste tekening: het scherm staat er meteen.
+  // Label "Nieuw": documenten die minder dan 14 dagen zichtbaar zijn. Komt na de eerste tekening en wordt er dan
+  // bijgezet zonder het scherm opnieuw te tekenen, zodat wat de eigenaar aan het typen is blijft staan.
+  if (!st.nieuw) { st.nieuw = new Set(); q(sb.rpc('portaal_nieuw')).then((ids) => { st.nieuw = new Set((ids ?? []).map((x) => (typeof x === 'string' ? x : x?.portaal_nieuw))); document.querySelectorAll('.pt [data-pdoc]').forEach((knop) => { const b = knop.closest('li')?.querySelector('b'); if (b && st.nieuw.has(knop.dataset.pdoc) && !knop.closest('li').querySelector('.ptnieuw')) b.insertAdjacentHTML('afterend', ' <span class="pil ok ptnieuw">Nieuw</span>'); }); }).catch(() => {}); }
   if (!st.extra) { st.extra = { mij: [], meldingen: [], laadt: true }; q(sb.rpc('portaal_extra')).then((e) => { st.extra = { mij: e?.mij ?? [], meldingen: e?.meldingen ?? [] }; if (!document.querySelector('.pt')) return;
     // wat de eigenaar intussen al typte in het vraagvak blijft staan
     const getypt = document.querySelector('#fptv [name=vraag]')?.value ?? '', had = document.activeElement?.name === 'vraag'; opnieuw(); const vak = document.querySelector('#fptv [name=vraag]'); if (vak && getypt) { vak.value = getypt; if (had) vak.focus(); } }).catch(() => { st.extra = { mij: [], meldingen: [] }; }); }
