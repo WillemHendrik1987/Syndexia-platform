@@ -114,6 +114,7 @@ function migMaakMap(ruw) {
   bestanden.sort((x, y) => x.kort.localeCompare(y.kort));
   return { naam: eenWortel ? wortel : '', bestanden, geheim: alle.length - bestanden.length };
 }
+const migSleutel = (b) => `${b.file.name.toLowerCase()}\n${b.file.size}`;
 const migBase64 = (file) => new Promise((ok, nok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => nok(new Error('Het bestand kon niet gelezen worden.')); r.readAsDataURL(file); });
 async function migRoep(body) {
   const { data, error } = await sb.functions.invoke('overname', { body });
@@ -183,13 +184,19 @@ UIT.routes.overname = async () => {
       knop.disabled = true; document.querySelectorAll('[data-lees], #ovmapweg').forEach((e) => { e.disabled = true; });
       const stand = (t) => { uit.innerHTML = `<p class="klein">${esc(t)}</p><progress max="${lijst.length + 1}" value="${klaar}" style="width:100%"></progress>`; };
       stand(`Bezig met lezen: 0 van ${lijst.length}. Een lang document kan een minuut duren.`);
+      // Hetzelfde bestand (zelfde naam en grootte) staat soms in meerdere submappen: het wordt maar één keer gelezen,
+      // de kopieën krijgen hetzelfde uittreksel. Dat spaart oproepen naar de AI.
+      const eerste = new Map(), kopie = [];
+      for (const b of lijst) { b.kopie = false; const sl = migSleutel(b); if (eerste.has(sl)) kopie.push(b); else eerste.set(sl, b); }
       // drie documenten tegelijk; een document dat mislukt houdt de rest niet tegen
-      const rij = [...lijst], werk = async () => { for (let b = rij.shift(); b; b = rij.shift()) {
+      const rij = [...eerste.values()], werk = async () => { for (let b = rij.shift(); b; b = rij.shift()) {
         b.fout = null;
-        try { if (!b.uittreksel) b.uittreksel = (await migRoep({ actie: 'lees', naam: b.file.name, pad: b.kort, base64: await migBase64(b.file) })).uittreksel; } catch (e) { b.fout = e.message.slice(0, 120); }
+        try { if (!b.uittreksel) { const r = await migRoep({ actie: 'lees', naam: b.file.name, pad: b.kort, base64: await migBase64(b.file) }); b.uittreksel = r.uittreksel; b.geheugen = r.geheugen ?? null; } } catch (e) { b.fout = e.message.slice(0, 120); }
         klaar++; stand(`Bezig met lezen: ${klaar} van ${lijst.length} · ${b.file.name}`); } };
       await Promise.all([werk(), werk(), werk()]);
-      const gelezen = lijst.filter((b) => b.uittreksel);
+      for (const b of kopie) { const o = eerste.get(migSleutel(b)); b.uittreksel = o.uittreksel; b.geheugen = o.geheugen; b.fout = o.fout; b.kopie = true; }
+      klaar += kopie.length;
+      const gelezen = lijst.filter((b) => b.uittreksel && !b.kopie);
       if (!gelezen.length) { S.bericht = { soort: 'fout', tekst: `Geen enkel document kon gelezen worden. ${lijst[0]?.fout ?? ''}` }; return UIT.routes.overname(); }
       stand(`Alle documenten zijn gelezen (${gelezen.length} van ${lijst.length}). Het voorstel wordt opgemaakt…`);
       try { const docs = [...gelezen].sort((x, y) => x.kort.localeCompare(y.kort)).map((b) => ({ naam: b.file.name, pad: b.kort, uittreksel: b.uittreksel })); let r;
@@ -253,7 +260,7 @@ UIT.routes.overname = async () => {
         if (vs.beginbalans?.length) tk.push({ kantoor_id: k, vme_id: id, titel: 'Beginbalans nakijken en boeken', vervaldatum: null, omschrijving: vs.beginbalans.map((x) => `${x.post}: ${eur(x.bedrag)}${x.datum ? ` op ${dat(x.datum)}` : ''}${x.bron ? ` (${x.bron})` : ''}`).join('; ').slice(0, 1000) });
         if (tk.length) { stand('Taken klaarzetten…'); await q(sb.from('taak').insert(tk)); extra.push(`${tk.length} taak/taken klaargezet`); } } catch (e) { extra.push(`taken mislukt (${e.message})`); }
       if (f.mav?.checked && vs.vergadering) try { stand('Vergadering inplannen…'); await q(sb.from('vergadering').insert({ kantoor_id: k, vme_id: id, datum: vs.vergadering.datum, tijdstip: vs.vergadering.tijdstip, plaats: vs.vergadering.plaats, soort: 'gewone', status: 'gepland' })); extra.push(`vergadering gepland op ${dat(vs.vergadering.datum)}`); } catch (e) { extra.push(`vergadering mislukt (${e.message})`); }
-      if (map && f.mdoc?.checked) { let gelukt = 0, over = 0; const fouten = [];
+      if (map && f.mdoc?.checked) { let gelukt = 0, over = 0, geheugen = 0; const fouten = [];
         // de eerste submap bepaalt de map bij Documenten, net als bij "hele map inladen" daar
         const kiesMap = (b) => { const stukken = b.kort.split('/'), sub = stukken.length > 1 ? stukken[0].trim() : 'Algemeen', nr = (sub.match(/^(\d)\./) ?? [])[1]; return DOC_MAPPEN.find((m) => nr && m.startsWith(`${nr}.`)) ?? (DOC_MAPPEN.find((m) => m.toLowerCase() === sub.toLowerCase()) ?? sub.slice(0, 80)); };
         const gehad = new Set();
@@ -262,10 +269,13 @@ UIT.routes.overname = async () => {
           const doel = kiesMap(b); if (b.file.size > DOC_MAX || gehad.has(`${doel}\n${b.file.name}`)) { over++; continue; }
           try { const ext = (b.file.name.match(/\.([A-Za-z0-9]{1,8})$/) ?? [])[1], pad = `${k}/${id}/${crypto.randomUUID()}${ext ? '.' + ext.toLowerCase() : ''}`;
             const { error } = await opslag().upload(pad, b.file, { contentType: b.file.type || 'application/octet-stream', upsert: false }); if (error) throw new Error(error.message);
-            try { await q(sb.from('document').insert({ kantoor_id: k, vme_id: id, map: doel, naam: b.file.name, pad, grootte: b.file.size, soort: b.file.type || null })); } catch (e) { await opslag().remove([pad]); throw e; }
+            let nieuwDoc; try { [nieuwDoc] = await q(sb.from('document').insert({ kantoor_id: k, vme_id: id, map: doel, naam: b.file.name, pad, grootte: b.file.size, soort: b.file.type || null }).select('id')); } catch (e) { await opslag().remove([pad]); throw e; }
             gehad.add(`${doel}\n${b.file.name}`); gelukt++;
+            // Wat bij het lezen al in de fiche kwam, meteen bij het document bewaren: dan leest het leesgeheugen het niet opnieuw.
+            // Lukt dat niet, dan is er niets verloren: het leesgeheugen leest het document dan later zelf.
+            if (b.geheugen && nieuwDoc?.id) try { await q(sb.from('document_inhoud').upsert({ ...b.geheugen, document_id: nieuwDoc.id, kantoor_id: k, vme_id: id })); geheugen++; } catch (e) { /* het leesgeheugen leest het later */ }
           } catch (e) { fouten.push(`${b.file.name}: ${e.message}`); if (fouten.length >= 10) break; } }
-        extra.push(`${gelukt} document(en) ingeladen${over ? `, ${over} overgeslagen (te groot of dubbel)` : ''}${fouten.length ? `, ${fouten.length} mislukt${fouten.length >= 10 ? ' (gestopt na 10 fouten)' : ''}: ${fouten.slice(0, 2).join(' · ')}` : ''}`); }
+        extra.push(`${gelukt} document(en) ingeladen${geheugen ? ` (${geheugen} al gelezen voor het leesgeheugen)` : ''}${over ? `, ${over} overgeslagen (te groot of dubbel)` : ''}${fouten.length ? `, ${fouten.length} mislukt${fouten.length >= 10 ? ' (gestopt na 10 fouten)' : ''}: ${fouten.slice(0, 2).join(' · ')}` : ''}`); }
     }
     st.data = null; st.verslag = null; st.map = null; S.bericht = { soort: extra.some((x) => x.includes('mislukt')) ? 'fout' : 'ok', tekst: `${data.vme.naam} is aangemaakt met ${d.kavels.length} kavels${extra.length ? `; ${extra.join('; ')}` : ''}. Kijk Beheer na, boek de beginbalans en vul de bankrekeningen in.` };
     location.hash = `#/vme/${id}/beheer`;
